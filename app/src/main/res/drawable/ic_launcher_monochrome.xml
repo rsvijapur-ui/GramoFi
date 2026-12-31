@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal vinyl record outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,55m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,55m-19,0a19,19 0,1 1,38 0a19,19 0,1 1,-38 0"
+        android:strokeWidth="1.2"
+        android:strokeColor="#FFFFFF" />
+    <!-- Solid center label with cutout spindle hole -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,55m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M50,55m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+    <!-- Pivoting retro tonearm silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,31m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M77,31 L67.5,56.5 L62.5,64"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+</vector>

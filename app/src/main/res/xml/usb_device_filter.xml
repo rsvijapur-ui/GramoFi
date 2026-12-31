@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- USB Audio Class (class = 1) -->
+    <usb-device class="1" />
+    <!-- Some DACs expose Audio interfaces under Miscellaneous/IAD (class = 239, subclass = 2) -->
+    <usb-device class="239" subclass="2" protocol="1" />
+</resources>
