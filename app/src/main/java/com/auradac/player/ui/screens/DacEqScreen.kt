@@ -1608,7 +1608,7 @@ private fun DacOutputTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("GramoFi v2.4.1", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("GramoFi v2.4.2", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                         Text(
                             "Created by ByRaghu Sound",
                             style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AuraColors.Gold)
@@ -1680,7 +1680,7 @@ private fun DacOutputTab(
                         style = MaterialTheme.typography.titleLarge.copy(color = AuraColors.Gold, fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        "GramoFi v2.4.1 • Liquid Glass Hi-Fi & 42+ Pro USB DAC Suite",
+                        "GramoFi v2.4.2 • Liquid Glass Hi-Fi & 42+ Pro USB DAC Suite",
                         style = MaterialTheme.typography.bodySmall,
                         color = AuraColors.TextSecondary
                     )

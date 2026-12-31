@@ -5,12 +5,12 @@
       "url": "https://github.com/rsvijapur-ui/GramoFi",
       "author": "rsvijapur-ui",
       "name": "GramoFi",
-      "installedVersion": "2.4.1",
-      "latestVersion": "2.4.1",
+      "installedVersion": "2.4.2",
+      "latestVersion": "2.4.2",
       "apkUrls": [
         [
-          "AuraDAC-17.apk",
-          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.4.1/AuraDAC-17.apk"
+          "AuraDAC.apk",
+          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.4.2/AuraDAC.apk"
         ]
       ],
       "preferredApkIndex": 0,
@@ -21,8 +21,8 @@
         "Music",
         "Hi-Res Audio"
       ],
-      "releaseDate": "2026-12-31T08:45:00.000Z",
-      "changeLog": "GramoFi v2.4.1: Fixed washed-out STANDBY/FLAC/CLIP badge contrast, zero-bleed smoked frosted MiniPlayerBar & bottom dock with fade scrim, and refined DISC fallback spindle. Includes v2.4.0 Hi-Res Catmull-Rom upsampler, 5 retro/glass deck modes, blurred live poster backdrop, Previous-song fix, and 42+ Pro USB DAC controls.",
+      "releaseDate": "2026-12-31T09:38:35.000Z",
+      "changeLog": "GramoFi v2.4.2: Removed Reel-to-Reel Studio and Dual Analog VU Meters; added two new Liquid Glass deck modes \u2014 Prism Liquid Glass (PRISM) and Liquid Glass Orb (ORB) with live RMS-reactive halos and 120 Hz optical sheen.",
       "overrideSource": null
     }
   ],

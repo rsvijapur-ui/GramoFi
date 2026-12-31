@@ -7,6 +7,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -138,9 +139,9 @@ private val RtfBrushed = Color(0xFFC5CDD8)
 enum class DeckStyle(val shortLabel: String, val fullLabel: String, val hintName: String) {
     TAPE("TAPE", "Retro Cassette Tape", "Tape"),
     DISC("DISC", "Vinyl / CD Disc", "Disc"),
-    REEL("REEL", "Reel-to-Reel Studio", "Reel"),
     GLASS("GLASS", "Liquid Glass Poster", "Poster"),
-    METER("VU", "Analog VU Meters", "Meter");
+    PRISM("PRISM", "Prism Liquid Glass", "Prism"),
+    ORB("ORB", "Liquid Glass Orb", "Orb");
 
     fun next(): DeckStyle = entries[(ordinal + 1) % entries.size]
 }
@@ -183,8 +184,12 @@ fun NowPlayingScreen(
     val prefs = remember(context) { context.getSharedPreferences("gramofi_ui", Context.MODE_PRIVATE) }
     var deckStyle by remember {
         val saved = prefs.getString("deck_style", null)
-        val initial = saved?.let { name -> runCatching { DeckStyle.valueOf(name) }.getOrNull() }
-            ?: if (prefs.getBoolean("deck_cassette_mode", true)) DeckStyle.TAPE else DeckStyle.DISC
+        val initial = when (saved) {
+            "REEL" -> DeckStyle.PRISM
+            "METER" -> DeckStyle.ORB
+            null -> if (prefs.getBoolean("deck_cassette_mode", true)) DeckStyle.TAPE else DeckStyle.DISC
+            else -> runCatching { DeckStyle.valueOf(saved) }.getOrDefault(DeckStyle.TAPE)
+        }
         mutableStateOf(initial)
     }
     val setDeckStyle: (DeckStyle) -> Unit = { style ->
@@ -652,19 +657,6 @@ fun NowPlayingScreen(
                                 modifier = cardDragMod
                             )
                         }
-                        DeckStyle.REEL -> Box(
-                            modifier = Modifier.fillMaxWidth().height(bezelSize),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ReelToReelCard(
-                                track = shownTrack,
-                                reelAngle = effectiveSpinAngle,
-                                isPlaying = isPlaying,
-                                routeAccent = routeAccent,
-                                cardWidth = cassetteWidth,
-                                modifier = cardDragMod
-                            )
-                        }
                         DeckStyle.GLASS -> Box(
                             modifier = Modifier.fillMaxWidth().height(bezelSize),
                             contentAlignment = Alignment.Center
@@ -677,16 +669,30 @@ fun NowPlayingScreen(
                                 modifier = cardDragMod
                             )
                         }
-                        DeckStyle.METER -> Box(
+                        DeckStyle.PRISM -> Box(
                             modifier = Modifier.fillMaxWidth().height(bezelSize),
                             contentAlignment = Alignment.Center
                         ) {
-                            AnalogVuMeterCard(
+                            PrismLiquidGlassCard(
                                 track = shownTrack,
                                 meters = meters,
                                 isPlaying = isPlaying,
                                 routeAccent = routeAccent,
                                 cardWidth = cassetteWidth,
+                                cardHeight = (bezelSize - 8.dp).coerceAtMost(280.dp),
+                                modifier = cardDragMod
+                            )
+                        }
+                        DeckStyle.ORB -> Box(
+                            modifier = Modifier.fillMaxWidth().height(bezelSize),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LiquidGlassOrbCard(
+                                track = shownTrack,
+                                meters = meters,
+                                isPlaying = isPlaying,
+                                routeAccent = routeAccent,
+                                orbSize = (bezelSize - 4.dp).coerceAtMost(296.dp),
                                 modifier = cardDragMod
                             )
                         }
@@ -1736,157 +1742,190 @@ private fun CassetteTapeCard(
 }
 
 /**
- * Open Reel-to-Reel Studio Tape Deck (`REEL`):
- * Twin spinning brushed-aluminum 10.5" NAB flanges, magnetic oxide ribbon path over 3 tension rollers,
- * and chrome record/repro play head bridge over subtle album artwork glow.
+ * Prism Liquid Glass Deck (`PRISM`):
+ * Multi-layered optical crystal frame with live RMS-reactive prismatic halo,
+ * slow 120 Hz sweeping specular liquid-glass sheen, and floating frosted telemetry pills.
  */
 @Composable
-private fun ReelToReelCard(
+private fun PrismLiquidGlassCard(
     track: TrackEntity,
-    reelAngle: Float,
+    meters: MeterLevels,
     isPlaying: Boolean,
     routeAccent: Color,
     cardWidth: Dp,
+    cardHeight: Dp,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFF141820).copy(alpha = 0.72f),
-        border = BorderStroke(
-            1.35.dp,
-            Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.64f),
-                    RtfAmber.copy(alpha = 0.56f),
-                    Color.White.copy(alpha = 0.14f),
-                    RtfBrushed.copy(alpha = 0.36f)
-                )
-            )
+    val energyRaw = if (isPlaying) (((meters.rmsLeftDb + meters.rmsRightDb) * 0.5f + 42f) / 42f).coerceIn(0f, 1f) else 0f
+    val energy by animateFloatAsState(
+        targetValue = energyRaw,
+        animationSpec = spring(dampingRatio = 0.54f, stiffness = 240f),
+        label = "prismEnergy"
+    )
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "prismSheen")
+    val sheenPos by inf.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = if (isPlaying) 4200 else 9000, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
         ),
-        shadowElevation = if (isPlaying) 28.dp else 14.dp,
-        modifier = modifier
-            .width(cardWidth)
-            .aspectRatio(1.42f)
+        label = "prismSheenPos"
+    )
+
+    Box(
+        modifier = modifier.size(width = cardWidth, height = cardHeight),
+        contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle blurred artwork tint inside deck chassis
-            AlbumArtwork(
-                artworkPath = track.artworkPath,
-                title = track.title,
-                cornerRadius = 24.dp,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.24f }
+        // Soft live-energy prismatic halo behind the crystal glass frame
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension * (0.46f + energy * 0.10f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        AuraColors.Gold.copy(alpha = 0.24f + energy * 0.24f),
+                        AuraColors.Cyan.copy(alpha = 0.16f + energy * 0.16f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.34f, size.height * 0.44f),
+                    radius = r
+                ),
+                radius = r,
+                center = Offset(size.width * 0.34f, size.height * 0.44f)
             )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        routeAccent.copy(alpha = 0.20f + energy * 0.22f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.68f, size.height * 0.58f),
+                    radius = r * 0.9f
+                ),
+                radius = r * 0.9f,
+                center = Offset(size.width * 0.68f, size.height * 0.58f)
+            )
+        }
+
+        // Outer sculpted Liquid Glass bezel
+        Surface(
+            shape = RoundedCornerShape(30.dp),
+            color = Color.White.copy(alpha = 0.08f),
+            border = BorderStroke(
+                width = (1.3f + energy * 0.6f).dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.88f),
+                        AuraColors.Gold.copy(alpha = 0.62f + energy * 0.24f),
+                        AuraColors.Cyan.copy(alpha = 0.52f),
+                        routeAccent.copy(alpha = 0.58f),
+                        Color.White.copy(alpha = 0.36f)
+                    )
+                )
+            ),
+            shadowElevation = if (isPlaying) 28.dp else 14.dp,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .aspectRatio(1.06f)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xB81E242E),
-                                Color(0xCC11141B),
-                                Color(0xE80A0D12)
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.05f),
+                                Color(0xFF0A0E18).copy(alpha = 0.26f)
                             )
                         )
                     )
-            )
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val reelY = h * 0.42f
-                val leftX = w * 0.28f
-                val rightX = w * 0.72f
-                val outerR = minOf(w * 0.245f, h * 0.34f)
-                val tapeRLeft = outerR * 0.78f
-                val tapeRRight = outerR * 0.64f
-
-                // Magnetic oxide tape path running down over 3 chrome tension rollers & center head block
-                val guideLX = w * 0.16f
-                val guideRX = w * 0.84f
-                val guideY = h * 0.78f
-                val headCenterY = h * 0.82f
-                val tapeColor = Color(0xFF6B4226)
-                drawLine(tapeColor, Offset(leftX - outerR * 0.68f, reelY + outerR * 0.22f), Offset(guideLX, guideY), strokeWidth = 3.2.dp.toPx())
-                drawLine(tapeColor, Offset(guideLX, guideY), Offset(w * 0.36f, headCenterY), strokeWidth = 3.2.dp.toPx())
-                drawLine(tapeColor, Offset(w * 0.36f, headCenterY), Offset(w * 0.64f, headCenterY), strokeWidth = 3.2.dp.toPx())
-                drawLine(tapeColor, Offset(w * 0.64f, headCenterY), Offset(guideRX, guideY), strokeWidth = 3.2.dp.toPx())
-                drawLine(tapeColor, Offset(guideRX, guideY), Offset(rightX + outerR * 0.56f, reelY + outerR * 0.22f), strokeWidth = 3.2.dp.toPx())
-
-                // Draw twin 10.5" brushed aluminum NAB reels
-                listOf(Pair(leftX, tapeRLeft), Pair(rightX, tapeRRight)).forEach { (cx, tapeR) ->
-                    // Wound magnetic oxide tape roll behind flange cutouts
-                    drawCircle(Color(0xFF2E1E14), radius = tapeR, center = Offset(cx, reelY))
-                    drawCircle(Color(0xFF473020), radius = tapeR * 0.86f, center = Offset(cx, reelY), style = Stroke(width = 1.4.dp.toPx()))
-
-                    rotate(degrees = reelAngle, pivot = Offset(cx, reelY)) {
-                        // Brushed aluminum rim flange
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                listOf(Color(0xFFD6DCE5), Color(0xFF8C94A0), Color(0xFF4F5661)),
-                                center = Offset(cx, reelY),
-                                radius = outerR
-                            ),
-                            radius = outerR,
-                            center = Offset(cx, reelY),
-                            style = Stroke(width = outerR * 0.16f)
+                    .padding(10.dp)
+            ) {
+                // Inner floating artwork glass pane
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF0F1420),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AlbumArtwork(
+                            artworkPath = track.artworkPath,
+                            title = track.title,
+                            cornerRadius = 22.dp,
+                            modifier = Modifier.fillMaxSize()
                         )
-                        // 3 classic studio flange spokes
-                        for (k in 0 until 3) {
-                            rotate(degrees = k * 120f, pivot = Offset(cx, reelY)) {
-                                drawLine(
-                                    color = Color(0xFFCFD6E0),
-                                    start = Offset(cx, reelY - outerR * 0.24f),
-                                    end = Offset(cx, reelY - outerR * 0.90f),
-                                    strokeWidth = outerR * 0.22f,
-                                    cap = StrokeCap.Butt
+                        // Sweeping 120 Hz liquid-glass optical sheen highlight
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val sx = size.width * sheenPos
+                            val bandW = size.width * 0.34f
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.16f + energy * 0.10f),
+                                        AuraColors.Gold.copy(alpha = 0.08f),
+                                        Color.Transparent
+                                    ),
+                                    start = Offset(sx - bandW, 0f),
+                                    end = Offset(sx + bandW, size.height)
                                 )
-                                drawCircle(
-                                    color = Color(0xFF141820),
-                                    radius = outerR * 0.085f,
-                                    center = Offset(cx, reelY - outerR * 0.62f)
+                            )
+                            // Crisp upper specular rim line
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    listOf(Color.Transparent, Color.White.copy(alpha = 0.72f), Color.Transparent)
+                                ),
+                                start = Offset(size.width * 0.10f, 1.5f),
+                                end = Offset(size.width * 0.90f, 1.5f),
+                                strokeWidth = 2f
+                            )
+                        }
+                        // Floating top-left frosted format pill
+                        Surface(
+                            color = Color(0xB80E131E),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.44f)),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = formatShortBadge(track.formatType, track.sampleRateHz, track.bitDepth, track.dsdRateHz),
+                                style = MonoStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = RtfCream),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        // Floating bottom-right live optical audio status pill
+                        Surface(
+                            color = Color(0xB80E131E),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(0.9.dp, routeAccent.copy(alpha = 0.56f)),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (meters.clipEventsCount == 0) AuraColors.Emerald else AuraColors.Rose)
+                                )
+                                Text(
+                                    text = String.format("DR %.0f", meters.crestFactorDb),
+                                    style = MonoStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = RtfCream)
                                 )
                             }
                         }
-                        // Center chrome NAB locking hub
-                        drawCircle(Color(0xFFE7ECF2), radius = outerR * 0.28f, center = Offset(cx, reelY))
-                        drawCircle(RtfAmber, radius = outerR * 0.15f, center = Offset(cx, reelY))
-                        drawCircle(Color(0xFF11141B), radius = outerR * 0.07f, center = Offset(cx, reelY))
                     }
                 }
-
-                // Tension rollers + center chrome magnetic head block
-                listOf(Offset(guideLX, guideY), Offset(guideRX, guideY)).forEach { pt ->
-                    drawCircle(Color(0xFFCFD6E0), radius = 6.5.dp.toPx(), center = pt)
-                    drawCircle(Color(0xFF181D24), radius = 2.6.dp.toPx(), center = pt)
-                }
-                drawRoundRect(
-                    color = Color(0xFF232933),
-                    topLeft = Offset(w * 0.36f, headCenterY - 8.dp.toPx()),
-                    size = Size(w * 0.28f, 18.dp.toPx()),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                )
-                drawRoundRect(
-                    color = if (isPlaying) routeAccent.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.22f),
-                    topLeft = Offset(w * 0.44f, headCenterY - 2.dp.toPx()),
-                    size = Size(w * 0.12f, 4.dp.toPx()),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
             }
-
-            // Tiny studio plate label
-            Text(
-                text = "STUDIO REEL • 15 IPS • ${formatShortBadge(track.formatType, track.sampleRateHz, track.bitDepth, track.dsdRateHz)}",
-                style = MonoStyle.copy(
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RtfAmber.copy(alpha = 0.90f),
-                    letterSpacing = 0.8.sp
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 8.dp)
-            )
         }
     }
 }
@@ -1945,7 +1984,7 @@ private fun LiquidGlassPosterCard(
             )
             // Top-left frosted format badge floating over glass poster
             Surface(
-                color = Color(0x8810141C),
+                color = Color(0xB80E131E),
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.46f)),
                 modifier = Modifier
@@ -1963,213 +2002,154 @@ private fun LiquidGlassPosterCard(
 }
 
 /**
- * Dual Analog Backlit VU Meter Deck (`VU`):
- * Two warm-amber glowing vintage glass meters with spring-damped needles driven live
- * by RMS L/R levels, red overload arcs, peak LED indicators, and centered album badge.
+ * Liquid Glass Orb Deck (`ORB`):
+ * Spherical crystal bubble framing circular album art with thick chromatic refraction rings,
+ * glossy convex dome crescent highlight, and live RMS-reactive liquid energy ring.
  */
 @Composable
-private fun AnalogVuMeterCard(
+private fun LiquidGlassOrbCard(
     track: TrackEntity,
     meters: MeterLevels,
     isPlaying: Boolean,
     routeAccent: Color,
-    cardWidth: Dp,
+    orbSize: Dp,
     modifier: Modifier = Modifier
 ) {
-    val normL = if (isPlaying) ((meters.rmsLeftDb + 42f) / 42f).coerceIn(0f, 1f) else 0f
-    val normR = if (isPlaying) ((meters.rmsRightDb + 42f) / 42f).coerceIn(0f, 1f) else 0f
-    val needleL by animateFloatAsState(
-        targetValue = normL,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 260f),
-        label = "vuNeedleL"
+    val rmsAvg = if (isPlaying) (((meters.rmsLeftDb + meters.rmsRightDb) * 0.5f + 42f) / 42f).coerceIn(0f, 1f) else 0f
+    val pulse by animateFloatAsState(
+        targetValue = rmsAvg,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 230f),
+        label = "orbPulse"
     )
-    val needleR by animateFloatAsState(
-        targetValue = normR,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 260f),
-        label = "vuNeedleR"
-    )
-
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFF141820).copy(alpha = 0.66f),
-        border = BorderStroke(
-            1.35.dp,
-            Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.62f),
-                    RtfAmber.copy(alpha = 0.58f),
-                    Color.White.copy(alpha = 0.14f),
-                    routeAccent.copy(alpha = 0.34f)
-                )
-            )
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "orbOrbit")
+    val orbitAngle by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = if (isPlaying) 9000 else 18000, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
         ),
-        shadowElevation = if (isPlaying) 28.dp else 14.dp,
-        modifier = modifier
-            .width(cardWidth)
-            .aspectRatio(1.48f)
+        label = "orbAngle"
+    )
+
+    Box(
+        modifier = modifier.size(orbSize),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SingleVuDial(
-                    label = "VU  L",
-                    level = needleL,
-                    peakHot = isPlaying && meters.peakLeftDb > -2.5f,
-                    modifier = Modifier.weight(1f).fillMaxSize()
-                )
-                SingleVuDial(
-                    label = "VU  R",
-                    level = needleR,
-                    peakHot = isPlaying && meters.peakRightDb > -2.5f,
-                    modifier = Modifier.weight(1f).fillMaxSize()
-                )
-            }
+        // Outer reactive chromatic liquid-energy wave rings
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val baseR = size.minDimension * 0.44f
+            val waveR = baseR + size.minDimension * (0.025f + pulse * 0.055f)
 
-            Spacer(Modifier.height(10.dp))
-
-            // Compact brushed strip holding miniature poster art + track label
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0x660B0E14),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AlbumArtwork(
-                        artworkPath = track.artworkPath,
-                        title = track.title,
-                        cornerRadius = 8.dp,
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            track.title,
-                            style = MaterialTheme.typography.labelMedium.copy(color = RtfCream, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            String.format("L %.1f dB  •  R %.1f dB", meters.rmsLeftDb, meters.rmsRightDb),
-                            style = MonoStyle.copy(fontSize = 8.5.sp, color = RtfAmber.copy(alpha = 0.85f)),
-                            maxLines = 1
-                        )
-                    }
-                    SpecBadge(
-                        text = if (meters.clipEventsCount == 0) "CLEAN" else "CLIP",
-                        accent = if (meters.clipEventsCount == 0) AuraColors.Emerald else AuraColors.Rose,
-                        background = if (meters.clipEventsCount == 0) AuraColors.EmeraldDim else AuraColors.RoseDim
-                    )
-                }
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        AuraColors.Gold.copy(alpha = 0.22f + pulse * 0.24f),
+                        AuraColors.Cyan.copy(alpha = 0.14f + pulse * 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = waveR * 1.18f
+                ),
+                radius = waveR * 1.18f,
+                center = Offset(cx, cy)
+            )
+            // Rotating prismatic outer caustic ring
+            rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            AuraColors.Gold.copy(alpha = 0.56f),
+                            AuraColors.Cyan.copy(alpha = 0.48f),
+                            routeAccent.copy(alpha = 0.42f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.72f)
+                        ),
+                        center = Offset(cx, cy)
+                    ),
+                    radius = waveR,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = (1.6f + pulse * 2.2f).dp.toPx())
+                )
             }
         }
-    }
-}
 
-@Composable
-private fun SingleVuDial(
-    label: String,
-    level: Float,
-    peakHot: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1F160A),
-        border = BorderStroke(1.1.dp, RtfAmber.copy(alpha = 0.50f)),
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFF6D48A).copy(alpha = 0.34f),
-                            Color(0xFF5A3B14).copy(alpha = 0.58f),
-                            Color(0xFF181108)
-                        )
+        // Inner sculpted spherical crystal lens holding circular album art
+        Surface(
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.08f),
+            border = BorderStroke(
+                1.7.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.90f),
+                        AuraColors.Gold.copy(alpha = 0.46f),
+                        Color.White.copy(alpha = 0.16f),
+                        AuraColors.Cyan.copy(alpha = 0.52f)
                     )
                 )
+            ),
+            shadowElevation = if (isPlaying) 28.dp else 12.dp,
+            modifier = Modifier
+                .size(orbSize * 0.80f)
+                .graphicsLayer {
+                    val s = 1f + pulse * 0.032f
+                    scaleX = s
+                    scaleY = s
+                }
         ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                val cx = size.width * 0.5f
-                val pivotY = size.height * 0.98f
-                val r = minOf(size.width * 0.52f, size.height * 0.84f)
-
-                // Main cream scale arc (-52° to +52° around vertical)
-                drawArc(
-                    color = Color(0xFFF6EFE2).copy(alpha = 0.72f),
-                    startAngle = 224f,
-                    sweepAngle = 68f,
-                    useCenter = false,
-                    topLeft = Offset(cx - r, pivotY - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            Box(modifier = Modifier.fillMaxSize()) {
+                AlbumArtwork(
+                    artworkPath = track.artworkPath,
+                    title = track.title,
+                    cornerRadius = orbSize * 0.45f,
+                    modifier = Modifier.fillMaxSize()
                 )
-                // Red overload arc (+0..+3 dB zone)
-                drawArc(
-                    color = AuraColors.Rose,
-                    startAngle = 292f,
-                    sweepAngle = 24f,
-                    useCenter = false,
-                    topLeft = Offset(cx - r, pivotY - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                )
-                // Tick marks
-                for (i in 0..8) {
-                    val deg = 224f + i * (92f / 8f)
-                    val rad = Math.toRadians(deg.toDouble())
-                    val cosA = kotlin.math.cos(rad).toFloat()
-                    val sinA = kotlin.math.sin(rad).toFloat()
-                    val innerR = r * (if (i % 2 == 0) 0.80f else 0.88f)
-                    drawLine(
-                        color = if (i >= 6) AuraColors.Rose else RtfCream,
-                        start = Offset(cx + cosA * innerR, pivotY + sinA * innerR),
-                        end = Offset(cx + cosA * r, pivotY + sinA * r),
-                        strokeWidth = (if (i % 2 == 0) 1.6f else 1.0f).dp.toPx()
+                // Glossy convex glass dome overlay + crescent top light reflection
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val r = size.minDimension / 2f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.24f)
+                            ),
+                            center = Offset(cx * 0.78f, cy * 0.62f),
+                            radius = r * 1.15f
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy)
+                    )
+                    // Curved upper-left liquid dome specular crescent
+                    drawArc(
+                        brush = Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.68f), Color.Transparent)
+                        ),
+                        startAngle = 205f,
+                        sweepAngle = 118f,
+                        useCenter = false,
+                        topLeft = Offset(size.width * 0.10f, size.height * 0.07f),
+                        size = Size(size.width * 0.80f, size.height * 0.56f),
+                        style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    // Soft bottom-right caustic bounce glint
+                    drawArc(
+                        color = AuraColors.Cyan.copy(alpha = 0.42f + pulse * 0.26f),
+                        startAngle = 28f,
+                        sweepAngle = 68f,
+                        useCenter = false,
+                        topLeft = Offset(size.width * 0.08f, size.height * 0.08f),
+                        size = Size(size.width * 0.84f, size.height * 0.84f),
+                        style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
-                // Live spring-damped needle
-                val needleDeg = 224f + level.coerceIn(0f, 1f) * 92f
-                val radN = Math.toRadians(needleDeg.toDouble())
-                val tipX = cx + kotlin.math.cos(radN).toFloat() * (r * 0.96f)
-                val tipY = pivotY + kotlin.math.sin(radN).toFloat() * (r * 0.96f)
-                drawLine(
-                    color = if (level > 0.82f) AuraColors.Rose else Color(0xFFFFFAF0),
-                    start = Offset(cx, pivotY),
-                    end = Offset(tipX, tipY),
-                    strokeWidth = 2.2.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawCircle(Color(0xFF1A140D), radius = 6.dp.toPx(), center = Offset(cx, pivotY))
             }
-            Text(
-                text = label,
-                style = MonoStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = RtfAmber),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
-            )
-            // Peak red LED glow dot
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(if (peakHot) AuraColors.Rose else Color(0xFF3A1A1E))
-            )
         }
     }
 }
