@@ -55,7 +55,7 @@ data class UsbDacInfo(
 class UsbDacManager(private val context: Context) {
 
     companion object {
-        const val ACTION_USB_PERMISSION = "com.auradac.player.USB_PERMISSION"
+        const val ACTION_USB_PERMISSION = "com.byraghu.gramofi.USB_PERMISSION"
         private val STANDARD_RATES = listOf(44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000)
     }
 

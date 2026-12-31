@@ -193,7 +193,7 @@ class AuraAudioEngine(
     @Synchronized
     private fun ensureThreadRunning() {
         if (playbackThread?.isAlive == true) return
-        playbackThread = Thread({ runPlaybackLoop() }, "AuraDAC-AudioThread").apply {
+        playbackThread = Thread({ runPlaybackLoop() }, "GramoFi-AudioThread").apply {
             priority = Thread.MAX_PRIORITY
             start()
         }

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AuraDAC"
+rootProject.name = "GramoFi"
 include(":app")

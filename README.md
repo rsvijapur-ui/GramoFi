@@ -46,7 +46,7 @@
 - **Latest APK:** Download from [GitHub Releases](https://github.com/rsvijapur-ui/GramoFi/releases/latest)
 - **Obtainium:** Import [`gramofi-obtainium-export.json`](gramofi-obtainium-export.json) in Obtainium (**Import/Export → Obtainium import**) or add `https://github.com/rsvijapur-ui/GramoFi` directly.
 
-Package ID: `com.auradac.player`
+Package ID: `com.byraghu.gramofi`
 
 ---
 

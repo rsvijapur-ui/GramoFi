@@ -28,12 +28,12 @@ import com.auradac.player.audio.model.formatShortBadge
 class PlaybackService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "auradac_playback"
+        const val CHANNEL_ID = "gramofi_playback"
         const val NOTIFICATION_ID = 1001
-        const val ACTION_PLAY_PAUSE = "com.auradac.player.PLAY_PAUSE"
-        const val ACTION_NEXT = "com.auradac.player.NEXT"
-        const val ACTION_PREV = "com.auradac.player.PREV"
-        const val ACTION_STOP = "com.auradac.player.STOP"
+        const val ACTION_PLAY_PAUSE = "com.byraghu.gramofi.PLAY_PAUSE"
+        const val ACTION_NEXT = "com.byraghu.gramofi.NEXT"
+        const val ACTION_PREV = "com.byraghu.gramofi.PREV"
+        const val ACTION_STOP = "com.byraghu.gramofi.STOP"
     }
 
     inner class LocalBinder : Binder() {
@@ -82,12 +82,12 @@ class PlaybackService : Service() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AuraDAC::HiResPlaybackLock").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GramoFi::HiResPlaybackLock").apply {
             setReferenceCounted(false)
         }
         createNotificationChannel()
 
-        mediaSession = MediaSessionCompat(this, "AuraDACSession").apply {
+        mediaSession = MediaSessionCompat(this, "GramoFiSession").apply {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() {
                     if (!currentIsPlaying) onPlayPauseAction?.invoke()

@@ -1,16 +1,16 @@
 {
   "apps": [
     {
-      "id": "com.auradac.player",
+      "id": "com.byraghu.gramofi",
       "url": "https://github.com/rsvijapur-ui/GramoFi",
       "author": "rsvijapur-ui",
       "name": "GramoFi",
-      "installedVersion": "2.4.2",
-      "latestVersion": "2.4.2",
+      "installedVersion": "2.4.3",
+      "latestVersion": "2.4.3",
       "apkUrls": [
         [
-          "AuraDAC-18.apk",
-          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.4.2/AuraDAC-18.apk"
+          "GramoFi.apk",
+          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.4.3/GramoFi.apk"
         ]
       ],
       "preferredApkIndex": 0,
@@ -21,8 +21,8 @@
         "Music",
         "Hi-Res Audio"
       ],
-      "releaseDate": "2026-12-31T09:38:35.000Z",
-      "changeLog": "GramoFi v2.4.2: Removed Reel-to-Reel Studio and Dual Analog VU Meters; added two new Liquid Glass deck modes \u2014 Prism Liquid Glass (PRISM) and Liquid Glass Orb (ORB) with live RMS-reactive halos and 120 Hz optical sheen.",
+      "releaseDate": "2026-12-31T12:53:09.000Z",
+      "changeLog": "GramoFi v2.4.3: Rebranded Android package ID to unique com.byraghu.gramofi, renamed APK to GramoFi.apk, and updated internal service/thread/session identifiers to GramoFi. Includes v2.4.2 Prism & Orb Liquid Glass deck modes, v2.4.1 badge contrast & frosted dock fixes, Hi-Res Catmull-Rom upsampler, Dark Swipe Mode, and 42+ Pro USB DAC controls.",
       "overrideSource": null
     }
   ],
