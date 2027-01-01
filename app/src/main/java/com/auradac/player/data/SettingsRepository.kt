@@ -237,6 +237,9 @@ class SettingsRepository(private val context: Context) {
         put("usbHighPriorityEnabled", s.usbHighPriorityEnabled)
         put("rememberPerDacProfile", s.rememberPerDacProfile)
         put("autoScreenOffGesture", s.autoScreenOffGesture)
+        put("glassClarityPercent", s.glassClarityPercent)
+        put("liquidRefractionEnabled", s.liquidRefractionEnabled)
+        put("glassTintTheme", s.glassTintTheme)
         put("replayGainMode", s.replayGainMode.name)
         put("replayGainPreampDb", s.replayGainPreampDb.toDouble())
         put("crossfadeSeconds", s.crossfadeSeconds.toDouble())
@@ -332,6 +335,9 @@ class SettingsRepository(private val context: Context) {
             usbHighPriorityEnabled = o.optBoolean("usbHighPriorityEnabled", true),
             rememberPerDacProfile = o.optBoolean("rememberPerDacProfile", true),
             autoScreenOffGesture = o.optBoolean("autoScreenOffGesture", true),
+            glassClarityPercent = o.optInt("glassClarityPercent", 45).coerceIn(10, 100),
+            liquidRefractionEnabled = o.optBoolean("liquidRefractionEnabled", true),
+            glassTintTheme = o.optInt("glassTintTheme", 0).coerceIn(0, 3),
             replayGainMode = runCatching { ReplayGainMode.valueOf(o.optString("replayGainMode", "OFF")) }
                 .getOrDefault(ReplayGainMode.OFF),
             replayGainPreampDb = o.optDouble("replayGainPreampDb", 0.0).toFloat(),

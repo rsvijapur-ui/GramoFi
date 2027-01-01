@@ -5,24 +5,24 @@
       "url": "https://github.com/rsvijapur-ui/GramoFi",
       "author": "rsvijapur-ui",
       "name": "GramoFi",
-      "installedVersion": "2.4.3",
-      "latestVersion": "2.4.3",
+      "installedVersion": "2.5.0",
+      "latestVersion": "2.5.0",
       "apkUrls": [
         [
           "GramoFi.apk",
-          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.4.3/GramoFi.apk"
+          "https://github.com/rsvijapur-ui/GramoFi/releases/download/v2.5.0/GramoFi.apk"
         ]
       ],
       "preferredApkIndex": 0,
-      "additionalSettings": "{\"appName\":\"GramoFi\",\"appAuthor\":\"ByRaghu Sound\",\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"\",\"matchGroupToUse\":\"\",\"versionDetection\":true,\"releaseDateAsVersion\":false,\"useVersionCodeAsOSVersion\":false,\"apkFilterRegEx\":\"\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":false,\"appNameFromTitle\":false,\"supportFixedAPKURL\":false,\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Offline Hi-Res USB DAC & Retro Liquid Glass Music Player by ByRaghu Sound\"}",
+      "additionalSettings": "{\"appName\":\"GramoFi\",\"appAuthor\":\"ByRaghu Sound\",\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"\",\"matchGroupToUse\":\"\",\"versionDetection\":true,\"releaseDateAsVersion\":false,\"useVersionCodeAsOSVersion\":false,\"apkFilterRegEx\":\"\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":false,\"appNameFromTitle\":false,\"supportFixedAPKURL\":false,\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Offline Hi-Res USB DAC & Liquid Glass Music Player by ByRaghu Sound\"}",
       "lastUpdateCheck": null,
       "pinned": false,
       "categories": [
         "Music",
         "Hi-Res Audio"
       ],
-      "releaseDate": "2026-12-31T12:53:09.000Z",
-      "changeLog": "GramoFi v2.4.3: Rebranded Android package ID to unique com.byraghu.gramofi, renamed APK to GramoFi.apk, and updated internal service/thread/session identifiers to GramoFi. Includes v2.4.2 Prism & Orb Liquid Glass deck modes, v2.4.1 badge contrast & frosted dock fixes, Hi-Res Catmull-Rom upsampler, Dark Swipe Mode, and 42+ Pro USB DAC controls.",
+      "releaseDate": "2027-01-01T12:38:00.000Z",
+      "changeLog": "GramoFi v2.5.0 (Liquid Glass Edition): Optical rim refraction, curved specular meniscus highlights, domed glass buttons, morphing tab/dock lens, live Clear-to-Frosted transparency slider (10%-100%), Optical Refraction & Rim Sheen toggle, 4 Glass Tint Themes (Adaptive, Crystal, Emerald, Amethyst), CONNECTED badge truncation fix, and 5 new real screenshots.",
       "overrideSource": null
     }
   ],

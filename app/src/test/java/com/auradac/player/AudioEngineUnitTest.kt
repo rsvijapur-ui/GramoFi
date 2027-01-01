@@ -690,6 +690,20 @@ class AudioEngineUnitTest {
         assertTrue("Safe Hearing -6 dB must attenuate signal (~0.5x): $capPeak vs $refPeak", capPeak < refPeak * 0.6f)
     }
 
+    @Test
+    fun liquidGlassConfig_staysReadableAcrossClearToFrostedRange() {
+        val clear = com.auradac.player.ui.theme.LiquidGlassConfig(clarityPercent = 10, refractionEnabled = true, tintTheme = 0)
+        val mid = com.auradac.player.ui.theme.LiquidGlassConfig(clarityPercent = 45, refractionEnabled = true, tintTheme = 1)
+        val frosted = com.auradac.player.ui.theme.LiquidGlassConfig(clarityPercent = 100, refractionEnabled = false, tintTheme = 3)
+        assertTrue("Clear card alpha must stay visible and below frosted", clear.cardBaseAlpha < mid.cardBaseAlpha && mid.cardBaseAlpha < frosted.cardBaseAlpha)
+        assertTrue("Dock must maintain readable floor even in Clear mode", clear.dockBaseAlpha >= 0.50f && frosted.dockBaseAlpha <= 0.96f)
+        assertTrue("MiniPlayer must maintain readable floor even in Clear mode", clear.miniBarBaseAlpha >= 0.50f && frosted.miniBarBaseAlpha <= 0.95f)
+        assertEquals("Crystal", mid.themeLabel)
+        assertEquals("Amethyst", frosted.themeLabel)
+        assertEquals(45, DspSettings().glassClarityPercent)
+        assertTrue(DspSettings().liquidRefractionEnabled)
+    }
+
     private fun putU16LE(b: ByteArray, o: Int, v: Int) {
         b[o] = (v and 0xFF).toByte(); b[o + 1] = ((v ushr 8) and 0xFF).toByte()
     }

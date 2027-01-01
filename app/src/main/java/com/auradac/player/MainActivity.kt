@@ -254,7 +254,21 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
 
     val presets = remember(customPresets) { viewModel.allPresets() }
     val artworkPalette = rememberArtworkPalette(currentTrack?.artworkPath, currentTrack?.title)
+    val liquidGlassConfig = remember(
+        dspSettings.glassClarityPercent,
+        dspSettings.liquidRefractionEnabled,
+        dspSettings.glassTintTheme
+    ) {
+        com.auradac.player.ui.theme.LiquidGlassConfig(
+            clarityPercent = dspSettings.glassClarityPercent,
+            refractionEnabled = dspSettings.liquidRefractionEnabled,
+            tintTheme = dspSettings.glassTintTheme
+        )
+    }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.auradac.player.ui.theme.LocalLiquidGlassConfig provides liquidGlassConfig
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
         // Full-bleed edge-to-edge Apple Music ambient Liquid Glass backdrop
         AmbientGlassBackdrop(
@@ -543,6 +557,7 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
             }
         }
     }
+    }
 
     if (showQueueSheet) {
         QueueBottomSheet(
@@ -651,6 +666,7 @@ private fun GlassNavigationBar(
         label = "dockScale"
     )
 
+    val glass = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -661,19 +677,19 @@ private fun GlassNavigationBar(
                 scaleY = dockScale
             },
         shape = RoundedCornerShape(34.dp),
-        color = Color(0xFF0D111C).copy(alpha = if (isDragging) 0.94f else 0.92f),
+        color = glass.baseGlassColor.copy(alpha = (glass.dockBaseAlpha + if (isDragging) 0.04f else 0f).coerceAtMost(0.96f)),
         border = BorderStroke(
-            if (isDragging) 1.3.dp else 1.1.dp,
+            if (isDragging) 1.4.dp else if (glass.refractionEnabled) 1.2.dp else 0.95.dp,
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = if (isDragging) 0.78f else 0.62f),
-                    activeAccent.copy(alpha = if (isDragging) 0.64f else 0.34f),
-                    Color.White.copy(alpha = 0.12f),
-                    Color.White.copy(alpha = 0.32f)
+                    Color.White.copy(alpha = if (isDragging) 0.88f else glass.borderTopAlpha),
+                    activeAccent.copy(alpha = if (isDragging) 0.68f else 0.38f),
+                    Color.White.copy(alpha = 0.14f),
+                    Color(0xFFCDE6FF).copy(alpha = 0.38f * glass.sheenScale)
                 )
             )
         ),
-        shadowElevation = if (isDragging) 26.dp else 20.dp
+        shadowElevation = if (isDragging) 26.dp else 22.dp
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
@@ -681,7 +697,8 @@ private fun GlassNavigationBar(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.22f * glass.sheenScale),
+                            Color.White.copy(alpha = 0.04f * glass.sheenScale),
                             Color.Transparent,
                             Color.Black.copy(alpha = 0.18f)
                         )

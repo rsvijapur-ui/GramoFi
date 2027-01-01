@@ -59,6 +59,49 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * Live Apple-inspired Liquid Glass optical configuration (iOS 26 / iOS 27 style).
+ * clarityPercent: 10 = ultra-clear glass, 45 = balanced Liquid Glass, 100 = tinted frosted.
+ */
+data class LiquidGlassConfig(
+    val clarityPercent: Int = 45,
+    val refractionEnabled: Boolean = true,
+    val tintTheme: Int = 0 // 0=Adaptive Sapphire, 1=Crystal Silver, 2=Emerald Glass, 3=Amethyst Dusk
+) {
+    private val t: Float get() = ((clarityPercent.coerceIn(10, 100) - 10) / 90f).coerceIn(0f, 1f)
+
+    val cardBaseAlpha: Float get() = 0.14f + t * 0.44f       // 0.14 (clear) .. 0.58 (frosted)
+    val elevatedBaseAlpha: Float get() = 0.22f + t * 0.44f   // 0.22 (clear) .. 0.66 (frosted)
+    val dockBaseAlpha: Float get() = 0.54f + t * 0.40f       // Always readable floor 0.54 .. 0.94
+    val miniBarBaseAlpha: Float get() = 0.52f + t * 0.40f    // Always readable floor 0.52 .. 0.92
+    val tabTrackAlpha: Float get() = 0.20f + t * 0.36f       // 0.20 .. 0.56
+    val sheenScale: Float get() = if (refractionEnabled) 1.0f else 0.42f
+    val borderTopAlpha: Float get() = if (refractionEnabled) (0.76f - t * 0.16f) else 0.34f
+    val baseGlassColor: Color
+        get() = when (tintTheme) {
+            1 -> Color(0xFF1A1F2A) // Crystal Silver
+            2 -> Color(0xFF0C1E22) // Emerald Glass
+            3 -> Color(0xFF1D1530) // Amethyst Dusk
+            else -> Color(0xFF101628) // Adaptive Sapphire
+        }
+    val accentTint: Color
+        get() = when (tintTheme) {
+            1 -> Color(0xFFE4ECFF)
+            2 -> AuraColors.Emerald
+            3 -> Color(0xFFC599FF)
+            else -> AuraColors.Gold
+        }
+    val themeLabel: String
+        get() = when (tintTheme) {
+            1 -> "Crystal"
+            2 -> "Emerald"
+            3 -> "Amethyst"
+            else -> "Adaptive"
+        }
+}
+
+val LocalLiquidGlassConfig = androidx.compose.runtime.compositionLocalOf { LiquidGlassConfig() }
+
+/**
  * Palette extracted from album artwork to drive the Sapphire / Liquid Glass ambient backdrop.
  */
 data class ArtworkPalette(
@@ -169,9 +212,32 @@ fun AmbientGlassBackdrop(
     intense: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val c1 by animateColorAsState(palette.primary, tween(750), label = "ambPrimary")
-    val c2 by animateColorAsState(palette.secondary, tween(750), label = "ambSecondary")
-    val c3 by animateColorAsState(palette.accent, tween(750), label = "ambAccent")
+    val glass = LocalLiquidGlassConfig.current
+    val c1 by animateColorAsState(
+        when (glass.tintTheme) {
+            1 -> Color(0xFF283449)
+            2 -> Color(0xFF0E4D49)
+            3 -> Color(0xFF3E2268)
+            else -> palette.primary
+        },
+        tween(750),
+        label = "ambPrimary"
+    )
+    val c2 by animateColorAsState(
+        when (glass.tintTheme) {
+            1 -> Color(0xFF1D2434)
+            2 -> Color(0xFF133A5A)
+            3 -> Color(0xFF21245A)
+            else -> palette.secondary
+        },
+        tween(750),
+        label = "ambSecondary"
+    )
+    val c3 by animateColorAsState(
+        if (glass.tintTheme == 0) palette.accent else glass.accentTint,
+        tween(750),
+        label = "ambAccent"
+    )
 
     val bgArtwork by produceState<ImageBitmap?>(initialValue = null, artworkPath) {
         value = if (artworkPath.isNullOrBlank()) null else withContext(Dispatchers.IO) {
@@ -202,10 +268,10 @@ fun AmbientGlassBackdrop(
 
     val hasPoster = bgArtwork != null
     val strength = when {
-        hasPoster && intense -> 0.28f
-        hasPoster -> 0.22f
-        intense -> 0.62f
-        else -> 0.40f
+        hasPoster && intense -> 0.30f
+        hasPoster -> 0.24f
+        intense -> 0.64f
+        else -> 0.44f
     }
 
     Box(
@@ -483,32 +549,34 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glass = LocalLiquidGlassConfig.current
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (onClick != null && pressed) 0.952f else 1f,
+        targetValue = if (onClick != null && pressed) 0.948f else 1f,
         animationSpec = spring(dampingRatio = 0.44f, stiffness = 460f),
         label = "glassCardPress"
     )
     val borderAlpha by animateFloatAsState(
-        targetValue = if (onClick != null && pressed) 0.72f else if (elevated) 0.56f else 0.38f,
+        targetValue = if (onClick != null && pressed) 0.84f else if (elevated) glass.borderTopAlpha else (glass.borderTopAlpha - 0.16f).coerceAtLeast(0.28f),
         animationSpec = tween(durationMillis = if (pressed) 80 else 200),
         label = "glassCardBorderPulse"
     )
-    val baseFill = if (elevated) {
-        Color(0xFF1A2236).copy(alpha = if (onClick != null && pressed) 0.56f else 0.44f)
-    } else {
-        Color(0xFF101624).copy(alpha = if (onClick != null && pressed) 0.46f else 0.34f)
-    }
+    val rawBase = if (elevated) glass.elevatedBaseAlpha else glass.cardBaseAlpha
+    val baseFill = glass.baseGlassColor.copy(
+        alpha = (rawBase + if (onClick != null && pressed) 0.12f else 0f).coerceIn(0.12f, 0.78f)
+    )
+    val sheen = glass.sheenScale
+    val rimCool = if (glass.refractionEnabled) Color(0xFFCDE6FF) else Color.White
     val border = BorderStroke(
-        width = if (elevated || (onClick != null && pressed)) 1.25.dp else 1.05.dp,
+        width = if (elevated || (onClick != null && pressed)) 1.3.dp else if (glass.refractionEnabled) 1.1.dp else 0.9.dp,
         brush = Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = (borderAlpha + 0.14f).coerceAtMost(0.92f)),
-                borderTint.copy(alpha = if (elevated || pressed) 0.54f else 0.28f),
-                Color.White.copy(alpha = if (pressed) 0.22f else 0.10f),
-                borderTint.copy(alpha = if (elevated) 0.28f else 0.15f)
+                Color.White.copy(alpha = (borderAlpha + 0.14f).coerceAtMost(0.95f)),
+                borderTint.copy(alpha = if (elevated || pressed) 0.62f else 0.34f * sheen),
+                Color.White.copy(alpha = if (pressed) 0.24f else 0.10f),
+                rimCool.copy(alpha = (if (elevated) 0.42f else 0.28f) * sheen)
             )
         )
     )
@@ -517,46 +585,51 @@ fun GlassCard(
         .background(
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (onClick != null && pressed) 0.30f else if (elevated) 0.24f else 0.16f),
-                    tint.copy(alpha = if (elevated) 0.10f else 0.045f),
+                    Color.White.copy(alpha = (if (onClick != null && pressed) 0.34f else if (elevated) 0.26f else 0.18f) * sheen),
+                    tint.copy(alpha = if (elevated) 0.11f else 0.05f),
                     Color.Transparent,
-                    Color.Black.copy(alpha = 0.12f)
+                    Color.Black.copy(alpha = 0.14f)
                 )
             )
         )
         .drawBehind {
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = if (elevated || pressed) 0.80f else 0.56f),
-                        tint.copy(alpha = if (elevated || pressed) 0.48f else 0.28f),
-                        Color.Transparent
-                    )
-                ),
-                start = Offset(size.width * 0.06f, 1.3f),
-                end = Offset(size.width * 0.94f, 1.3f),
-                strokeWidth = 2.1f
-            )
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = if (elevated) 0.22f else 0.12f),
-                        Color.Transparent
-                    )
-                ),
-                start = Offset(size.width * 0.16f, size.height - 1.2f),
-                end = Offset(size.width * 0.84f, size.height - 1.2f),
-                strokeWidth = 1.2f
-            )
+            if (glass.refractionEnabled) {
+                // Curved upper optical meniscus specular highlight
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = if (elevated || pressed) 0.88f else 0.64f),
+                            rimCool.copy(alpha = if (elevated || pressed) 0.54f else 0.32f),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(size.width * 0.05f, 1.3f),
+                    end = Offset(size.width * 0.95f, 1.3f),
+                    strokeWidth = 2.3f
+                )
+                // Soft inner lower bounce caustic
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            rimCool.copy(alpha = if (elevated) 0.34f else 0.18f),
+                            tint.copy(alpha = 0.22f),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(size.width * 0.14f, size.height - 1.2f),
+                    end = Offset(size.width * 0.86f, size.height - 1.2f),
+                    strokeWidth = 1.4f
+                )
+            }
         }
 
     Surface(
         shape = shape,
         color = baseFill,
         border = border,
-        shadowElevation = if (elevated) 14.dp else 6.dp,
+        shadowElevation = if (elevated) 16.dp else 8.dp,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -590,6 +663,7 @@ fun LiquidGlassCircleButton(
     tint: Color = Color.White,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glass = LocalLiquidGlassConfig.current
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -599,26 +673,26 @@ fun LiquidGlassCircleButton(
         label = "lensPress"
     )
     val glowAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.56f else 0.30f,
+        targetValue = (if (pressed) 0.62f else 0.34f) * glass.sheenScale,
         animationSpec = tween(if (pressed) 80 else 180),
         label = "lensGlow"
     )
 
     Surface(
         shape = CircleShape,
-        color = Color(0xFF1F2732).copy(alpha = if (pressed) 0.68f else 0.40f),
+        color = glass.baseGlassColor.copy(alpha = (glass.elevatedBaseAlpha + if (pressed) 0.16f else 0f).coerceIn(0.24f, 0.82f)),
         border = BorderStroke(
-            if (pressed) 1.4.dp else 1.15.dp,
+            if (pressed) 1.45.dp else 1.2.dp,
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = if (pressed) 0.98f else 0.70f),
-                    tint.copy(alpha = if (pressed) 0.78f else 0.42f),
-                    Color.White.copy(alpha = if (pressed) 0.24f else 0.14f),
-                    Color.White.copy(alpha = 0.34f)
+                    Color.White.copy(alpha = if (pressed) 0.98f else glass.borderTopAlpha),
+                    tint.copy(alpha = if (pressed) 0.82f else 0.48f),
+                    Color.White.copy(alpha = if (pressed) 0.26f else 0.14f),
+                    Color(0xFFCDE6FF).copy(alpha = if (glass.refractionEnabled) 0.42f else 0.22f)
                 )
             )
         ),
-        shadowElevation = if (pressed) 4.dp else 10.dp,
+        shadowElevation = if (pressed) 4.dp else 12.dp,
         modifier = modifier
             .size(size)
             .graphicsLayer {
@@ -642,22 +716,35 @@ fun LiquidGlassCircleButton(
                     Brush.verticalGradient(
                         listOf(
                             Color.White.copy(alpha = glowAlpha),
-                            Color.White.copy(alpha = if (pressed) 0.10f else 0.04f),
+                            Color.White.copy(alpha = if (pressed) 0.12f else 0.05f),
                             Color.Transparent,
-                            tint.copy(alpha = if (pressed) 0.22f else 0.12f)
+                            tint.copy(alpha = if (pressed) 0.24f else 0.13f)
                         )
                     )
                 )
                 .drawBehind {
-                    drawArc(
-                        color = Color.White.copy(alpha = if (pressed) 0.72f else 0.34f),
-                        startAngle = 212f,
-                        sweepAngle = 116f,
-                        useCenter = false,
-                        topLeft = Offset(size.toPx() * 0.10f, size.toPx() * 0.06f),
-                        size = androidx.compose.ui.geometry.Size(size.toPx() * 0.80f, size.toPx() * 0.48f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (pressed) 1.8f else 1.4f)
-                    )
+                    if (glass.refractionEnabled) {
+                        // Top domed crescent glass reflection
+                        drawArc(
+                            color = Color.White.copy(alpha = if (pressed) 0.82f else 0.48f),
+                            startAngle = 210f,
+                            sweepAngle = 120f,
+                            useCenter = false,
+                            topLeft = Offset(size.toPx() * 0.10f, size.toPx() * 0.06f),
+                            size = androidx.compose.ui.geometry.Size(size.toPx() * 0.80f, size.toPx() * 0.48f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (pressed) 2.0f else 1.5f)
+                        )
+                        // Subtle bottom bounce-light rim arc
+                        drawArc(
+                            color = Color(0xFFCDE6FF).copy(alpha = 0.28f),
+                            startAngle = 35f,
+                            sweepAngle = 110f,
+                            useCenter = false,
+                            topLeft = Offset(size.toPx() * 0.14f, size.toPx() * 0.48f),
+                            size = androidx.compose.ui.geometry.Size(size.toPx() * 0.72f, size.toPx() * 0.44f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1f)
+                        )
+                    }
                 },
             content = content
         )

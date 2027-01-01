@@ -242,6 +242,10 @@ data class DspSettings(
     val rememberPerDacProfile: Boolean = true,
     // Screen-off OLED Gesture Mode
     val autoScreenOffGesture: Boolean = true,
+    // Apple-inspired Liquid Glass Appearance (GramoFi v2.5.0)
+    val glassClarityPercent: Int = 45,          // 10=Crystal Clear, 45=Liquid Balanced, 100=Tinted Frosted
+    val liquidRefractionEnabled: Boolean = true, // Live curved rim caustics & specular meniscus highlights
+    val glassTintTheme: Int = 0,                // 0=Adaptive Sapphire, 1=Crystal Silver, 2=Emerald, 3=Amethyst
     val replayGainMode: ReplayGainMode = ReplayGainMode.OFF,
     val replayGainPreampDb: Float = 0f,
     val crossfadeSeconds: Float = 0f,

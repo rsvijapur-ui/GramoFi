@@ -267,18 +267,19 @@ fun GlassSegmentedTabs(
     accentColor: Color = AuraColors.Gold,
     modifier: Modifier = Modifier
 ) {
+    val glass = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current
     val count = tabs.size.coerceAtLeast(1)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp),
         shape = RoundedCornerShape(50),
-        color = Color(0xFF141A22).copy(alpha = 0.42f),
+        color = glass.baseGlassColor.copy(alpha = glass.tabTrackAlpha),
         border = BorderStroke(
-            1.1.dp,
-            com.auradac.player.ui.theme.glassBorderBrush(Color.White, 0.56f, 0.14f)
+            if (glass.refractionEnabled) 1.15.dp else 0.9.dp,
+            com.auradac.player.ui.theme.glassBorderBrush(Color.White, glass.borderTopAlpha, 0.16f)
         ),
-        shadowElevation = 10.dp
+        shadowElevation = if (glass.refractionEnabled) 12.dp else 6.dp
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
@@ -286,7 +287,7 @@ fun GlassSegmentedTabs(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.22f * glass.sheenScale),
                             Color.Transparent,
                             Color.Black.copy(alpha = 0.16f)
                         )
@@ -297,10 +298,10 @@ fun GlassSegmentedTabs(
             val segWidth = maxWidth / count
             val dropletOffset by androidx.compose.animation.core.animateDpAsState(
                 targetValue = segWidth * selectedIndex.coerceIn(0, count - 1),
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                animationSpec = spring(dampingRatio = 0.56f, stiffness = 360f),
                 label = "glassTabDroplet"
             )
-            // Sliding Liquid Glass droplet capsule
+            // Sliding Liquid Glass droplet capsule with upper specular lip
             Box(
                 modifier = Modifier
                     .offset(x = dropletOffset)
@@ -310,25 +311,25 @@ fun GlassSegmentedTabs(
                     .background(
                         Brush.verticalGradient(
                             listOf(
+                                Color.White.copy(alpha = 0.24f * glass.sheenScale),
                                 accentColor.copy(alpha = 0.34f),
-                                accentColor.copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.06f)
+                                accentColor.copy(alpha = 0.16f)
                             )
                         )
                     )
-                    .background(Color.Transparent)
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(50),
                     color = Color.Transparent,
                     border = BorderStroke(
-                        0.9.dp,
+                        if (glass.refractionEnabled) 1.0.dp else 0.75.dp,
                         Brush.linearGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.55f),
-                                accentColor.copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.12f)
+                                Color.White.copy(alpha = 0.74f * glass.sheenScale),
+                                accentColor.copy(alpha = 0.70f),
+                                Color.White.copy(alpha = 0.18f),
+                                Color(0xFFCDE2FF).copy(alpha = 0.32f * glass.sheenScale)
                             )
                         )
                     )
@@ -487,31 +488,34 @@ fun MiniPlayerBar(
             }
             .clickable { onOpenNowPlaying() },
         shape = RoundedCornerShape(26.dp),
-        color = Color(0xFF0E131D).copy(alpha = 0.90f),
+        color = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.let { g ->
+            g.baseGlassColor.copy(alpha = g.miniBarBaseAlpha)
+        },
         border = BorderStroke(
-            1.15.dp,
+            if (com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.refractionEnabled) 1.25.dp else 0.95.dp,
             when {
-                rawDragY < -20f -> Brush.linearGradient(listOf(Color(0xFFF2C977), Color.White.copy(alpha = 0.90f)))
-                rawDragX < -50f -> Brush.linearGradient(listOf(Color(0xFFF0C674), Color(0xFFF0C674).copy(alpha = 0.55f)))
-                rawDragX > 50f -> Brush.linearGradient(listOf(AuraColors.Cyan, AuraColors.Cyan.copy(alpha = 0.55f)))
+                rawDragY < -20f -> Brush.linearGradient(listOf(Color(0xFFF2C977), Color.White.copy(alpha = 0.92f)))
+                rawDragX < -50f -> Brush.linearGradient(listOf(Color(0xFFF0C674), Color(0xFFF0C674).copy(alpha = 0.60f)))
+                rawDragX > 50f -> Brush.linearGradient(listOf(AuraColors.Cyan, AuraColors.Cyan.copy(alpha = 0.60f)))
                 else -> Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.66f),
-                        accent.copy(alpha = 0.42f),
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.30f)
+                        Color.White.copy(alpha = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.borderTopAlpha),
+                        accent.copy(alpha = 0.46f),
+                        Color.White.copy(alpha = 0.14f),
+                        Color(0xFFCDE6FF).copy(alpha = 0.36f * com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.sheenScale)
                     )
                 )
             }
         ),
         shadowElevation = 20.dp
     ) {
+        val gSheen = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.sheenScale
         Box(
             modifier = Modifier.background(
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = if (rawDragY < -18f) 0.28f else 0.20f),
-                        Color.White.copy(alpha = 0.04f),
+                        Color.White.copy(alpha = (if (rawDragY < -18f) 0.30f else 0.22f) * gSheen),
+                        Color.White.copy(alpha = 0.05f * gSheen),
                         Color.Transparent,
                         Color.Black.copy(alpha = 0.20f)
                     )

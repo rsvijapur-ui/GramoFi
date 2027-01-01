@@ -299,9 +299,13 @@ private fun DacOutputTab(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Icon(
                             Icons.Rounded.Usb,
                             null,
@@ -311,7 +315,9 @@ private fun DacOutputTab(
                         Column {
                             Text(
                                 if (dacInfo.connected) dacInfo.productName else "No USB DAC Connected",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             Text(
                                 if (dacInfo.connected) "${dacInfo.uacVersion} • VID:PID ${dacInfo.vidPidHex}"
@@ -443,6 +449,130 @@ private fun DacOutputTab(
                     ) { Text("Allow", fontSize = 12.sp) }
                 } else {
                     SpecBadge("ACTIVE", accent = AuraColors.Emerald, background = AuraColors.EmeraldDim)
+                }
+            }
+        }
+
+        // Apple-inspired Liquid Glass Appearance Studio Card (Live Preview!)
+        GlassCard(
+            cornerRadius = 22.dp,
+            tint = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.accentTint,
+            borderTint = Color.White,
+            elevated = true,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            val activeGlass = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "LIQUID GLASS APPEARANCE",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = activeGlass.accentTint
+                        )
+                        Text(
+                            "Drag Clear ↔ Frosted to morph cards, tabs, Mini-Player & Dock live.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AuraColors.TextSecondary
+                        )
+                    }
+                    SpecBadge(
+                        text = when {
+                            dspSettings.glassClarityPercent <= 25 -> "CLEAR ${dspSettings.glassClarityPercent}%"
+                            dspSettings.glassClarityPercent >= 75 -> "FROST ${dspSettings.glassClarityPercent}%"
+                            else -> "LIQUID ${dspSettings.glassClarityPercent}%"
+                        },
+                        accent = activeGlass.accentTint,
+                        background = Color(0xD6182032)
+                    )
+                }
+
+                // Clear <-> Frosted Transparency Slider (iOS 27-style)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Clear", style = MonoStyle.copy(fontSize = 10.sp, color = AuraColors.TextMuted))
+                    Slider(
+                        value = dspSettings.glassClarityPercent.toFloat(),
+                        onValueChange = { v ->
+                            onUpdateDsp { it.copy(glassClarityPercent = v.toInt().coerceIn(10, 100)) }
+                        },
+                        valueRange = 10f..100f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = activeGlass.accentTint,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("Frosted", style = MonoStyle.copy(fontSize = 10.sp, color = AuraColors.TextMuted))
+                }
+
+                // Quick presets: Clear / Liquid / Frosted
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Clear" to 15, "Liquid" to 45, "Frosted" to 85).forEach { (label, pct) ->
+                        val selected = kotlin.math.abs(dspSettings.glassClarityPercent - pct) <= 8
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onUpdateDsp { it.copy(glassClarityPercent = pct) } },
+                            label = { Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = activeGlass.accentTint.copy(alpha = 0.28f),
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Optical Refraction & Specular Sheen Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Optical Refraction & Rim Sheen", style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.5.sp))
+                        Text("Curved specular meniscus highlights & chromatic crystal rims", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = dspSettings.liquidRefractionEnabled,
+                        onCheckedChange = { on -> onUpdateDsp { it.copy(liquidRefractionEnabled = on) } }
+                    )
+                }
+
+                // Glass Tint Theme chips
+                Text("GLASS TINT THEME", style = MaterialTheme.typography.labelMedium, color = AuraColors.TextMuted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        0 to "Adaptive",
+                        1 to "Crystal",
+                        2 to "Emerald",
+                        3 to "Amethyst"
+                    ).forEach { (id, label) ->
+                        val selected = dspSettings.glassTintTheme == id
+                        val chipTint = when (id) {
+                            1 -> Color(0xFFE4ECFF)
+                            2 -> AuraColors.Emerald
+                            3 -> Color(0xFFC599FF)
+                            else -> AuraColors.Gold
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onUpdateDsp { it.copy(glassTintTheme = id) } },
+                            label = { Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = chipTint.copy(alpha = 0.28f),
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -1608,7 +1738,7 @@ private fun DacOutputTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("GramoFi v2.4.3", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("GramoFi v2.5.0", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                         Text(
                             "Created by ByRaghu Sound",
                             style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AuraColors.Gold)
@@ -1680,7 +1810,7 @@ private fun DacOutputTab(
                         style = MaterialTheme.typography.titleLarge.copy(color = AuraColors.Gold, fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        "GramoFi v2.4.3 • Liquid Glass Hi-Fi & 42+ Pro USB DAC Suite",
+                        "GramoFi v2.5.0 • Liquid Glass Edition & 42+ Pro USB DAC Suite",
                         style = MaterialTheme.typography.bodySmall,
                         color = AuraColors.TextSecondary
                     )
