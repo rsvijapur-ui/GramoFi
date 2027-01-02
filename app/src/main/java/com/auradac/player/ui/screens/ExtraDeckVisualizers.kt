@@ -901,7 +901,7 @@ fun DeckVisualizerGallerySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (glass.isAmoled) Color(0xFF07080B) else Color(0xF50B0E18),
+        containerColor = if (glass.isAmoled) Color(0xEC06080C) else Color(0xDC0B111E),
         contentColor = DeckCream
     ) {
         Column(
@@ -933,20 +933,23 @@ fun DeckVisualizerGallerySheet(
                     )
                 }
                 Surface(
-                    color = DeckEmerald.copy(alpha = 0.22f),
+                    color = DeckEmerald.copy(alpha = 0.20f),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, DeckEmerald.copy(alpha = 0.72f)),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.verticalGradient(listOf(Color.White.copy(0.88f), DeckEmerald.copy(0.75f)))
+                    ),
                     modifier = Modifier.liquidTouch(pressedScale = 0.90f) { onDismiss() }
                 ) {
                     Text(
                         text = "Done",
-                        style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DeckEmerald),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        style = MonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
                     )
                 }
             }
 
-            // Instant < Prev | Random | Next > quick bar
+            // Instant < Prev | Random | Next > crystal glass quick bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -955,7 +958,7 @@ fun DeckVisualizerGallerySheet(
                 Surface(
                     color = Color.White.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f)),
+                    border = BorderStroke(1.1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.76f), glass.causticTint.copy(0.38f)))),
                     modifier = Modifier
                         .weight(1f)
                         .liquidTouch(pressedScale = 0.92f) {
@@ -972,9 +975,9 @@ fun DeckVisualizerGallerySheet(
                     }
                 }
                 Surface(
-                    color = Color(0xFF7B61FF).copy(alpha = 0.24f),
+                    color = glass.causticTint.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, Color(0xFFB594FF).copy(alpha = 0.65f)),
+                    border = BorderStroke(1.1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.85f), glass.causticTint.copy(0.72f)))),
                     modifier = Modifier
                         .weight(1f)
                         .liquidTouch(pressedScale = 0.92f) {
@@ -987,14 +990,14 @@ fun DeckVisualizerGallerySheet(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Casino, null, tint = Color(0xFFD6C2FF), modifier = Modifier.size(15.dp))
-                        Text(" Random", style = MonoStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD6C2FF)))
+                        Icon(Icons.Rounded.Casino, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                        Text(" Random", style = MonoStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White))
                     }
                 }
                 Surface(
-                    color = DeckGold.copy(alpha = 0.18f),
+                    color = DeckGold.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, DeckGold.copy(alpha = 0.62f)),
+                    border = BorderStroke(1.1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.82f), DeckGold.copy(0.72f)))),
                     modifier = Modifier
                         .weight(1f)
                         .liquidTouch(pressedScale = 0.92f) {
@@ -1012,7 +1015,7 @@ fun DeckVisualizerGallerySheet(
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -1039,11 +1042,19 @@ fun DeckVisualizerGallerySheet(
                         DeckStyle.WALKMAN -> Icons.Rounded.Headphones
                     }
                     Surface(
-                        color = if (selected) DeckGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f),
-                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) glass.causticTint.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.06f),
+                        shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(
-                            if (selected) 1.5.dp else 0.9.dp,
-                            if (selected) DeckGold else Color.White.copy(alpha = 0.14f)
+                            if (selected) 1.5.dp else 1.0.dp,
+                            if (selected) {
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(0.95f), glass.causticTint.copy(0.82f), DeckGold.copy(0.75f))
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(0.45f), Color.White.copy(0.10f), glass.causticTint.copy(0.24f))
+                                )
+                            }
                         ),
                         modifier = Modifier.liquidTouch(pressedScale = 0.94f) {
                             onSelectStyle(style)
@@ -1058,7 +1069,7 @@ fun DeckVisualizerGallerySheet(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(if (selected) DeckGold else DeckGold.copy(alpha = 0.16f)),
+                                    .background(if (selected) DeckGold else Color.White.copy(alpha = 0.10f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(

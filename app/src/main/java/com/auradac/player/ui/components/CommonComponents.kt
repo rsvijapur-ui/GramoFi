@@ -268,98 +268,167 @@ fun GlassSegmentedTabs(
     modifier: Modifier = Modifier
 ) {
     val glass = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current
+    val caustic = if (glass.refractionEnabled) glass.causticTint else Color(0xFFD6EAFF)
     val count = tabs.size.coerceAtLeast(1)
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .height(48.dp),
         shape = RoundedCornerShape(50),
-        color = glass.baseGlassColor.copy(alpha = glass.tabTrackAlpha),
+        color = glass.baseGlassColor.copy(alpha = glass.tabTrackAlpha.coerceIn(0.12f, 0.38f)),
         border = BorderStroke(
-            if (glass.refractionEnabled) 1.15.dp else 0.9.dp,
-            com.auradac.player.ui.theme.glassBorderBrush(Color.White, glass.borderTopAlpha, 0.16f)
+            if (glass.refractionEnabled) 1.3.dp else 1.0.dp,
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.90f),
+                    Color(0xFFD9EEFF).copy(alpha = 0.36f),
+                    Color.White.copy(alpha = 0.16f),
+                    caustic.copy(alpha = 0.62f)
+                )
+            )
         ),
-        shadowElevation = if (glass.refractionEnabled) 12.dp else 6.dp
+        shadowElevation = if (glass.refractionEnabled) 14.dp else 8.dp
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.22f * glass.sheenScale),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.16f)
-                        )
-                    )
-                )
-                .padding(4.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            val segWidth = maxWidth / count
-            val dropletOffset by androidx.compose.animation.core.animateDpAsState(
-                targetValue = segWidth * selectedIndex.coerceIn(0, count - 1),
-                animationSpec = spring(dampingRatio = 0.56f, stiffness = 360f),
-                label = "glassTabDroplet"
-            )
-            // Sliding Liquid Glass droplet capsule with upper specular lip
+            // Optical meniscus sheen & inner left/right cap glass thickness arcs
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                if (w <= 8f || h <= 8f) return@Canvas
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.28f * glass.sheenScale),
+                            Color.White.copy(alpha = 0.08f * glass.sheenScale),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = h * 0.50f
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(2.dp.toPx(), 1.2.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(w - 4.dp.toPx(), h * 0.46f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                )
+                if (glass.refractionEnabled) {
+                    drawArc(
+                        color = caustic.copy(alpha = 0.42f),
+                        startAngle = 115f,
+                        sweepAngle = 130f,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(3.dp.toPx(), 3.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(h - 6.dp.toPx(), h - 6.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
+                    )
+                    drawArc(
+                        color = caustic.copy(alpha = 0.42f),
+                        startAngle = -65f,
+                        sweepAngle = 130f,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(w - h + 3.dp.toPx(), 3.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(h - 6.dp.toPx(), h - 6.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
+                    )
+                }
+            }
+
+            val totalWidth = maxWidth
             Box(
                 modifier = Modifier
-                    .offset(x = dropletOffset)
-                    .width(segWidth)
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.24f * glass.sheenScale),
-                                accentColor.copy(alpha = 0.34f),
-                                accentColor.copy(alpha = 0.16f)
-                            )
-                        )
-                    )
+                    .padding(3.5.dp)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(50),
-                    color = Color.Transparent,
-                    border = BorderStroke(
-                        if (glass.refractionEnabled) 1.0.dp else 0.75.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.74f * glass.sheenScale),
-                                accentColor.copy(alpha = 0.70f),
-                                Color.White.copy(alpha = 0.18f),
-                                Color(0xFFCDE2FF).copy(alpha = 0.32f * glass.sheenScale)
-                            )
-                        )
-                    )
-                ) {}
-            }
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEachIndexed { idx, label ->
-                    val selected = idx == selectedIndex
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(50))
-                            .liquidTouch(pressedScale = 0.92f) { onSelect(idx) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Color.White else AuraColors.TextSecondary.copy(alpha = 0.9f),
-                                letterSpacing = 0.15.sp
+                val segWidth = (totalWidth - 7.dp) / count
+                val dropletOffset by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = segWidth * selectedIndex.coerceIn(0, count - 1),
+                    animationSpec = spring(dampingRatio = 0.50f, stiffness = 410f),
+                    label = "glassTabDroplet"
+                )
+                // Crystal clear water-droplet sliding bubble with aqua caustic ring
+                Box(
+                    modifier = Modifier
+                        .offset(x = dropletOffset)
+                        .width(segWidth)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(50))
+                ) {
+                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                        val bw = size.width
+                        val bh = size.height
+                        if (bw <= 8f || bh <= 8f) return@Canvas
+                        val cr = androidx.compose.ui.geometry.CornerRadius(bh / 2f)
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.16f),
+                                    caustic.copy(alpha = 0.08f),
+                                    caustic.copy(alpha = 0.28f)
+                                ),
+                                center = androidx.compose.ui.geometry.Offset(bw * 0.5f, bh * 0.42f),
+                                radius = bw * 0.62f
                             ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            cornerRadius = cr
                         )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.52f), Color.Transparent),
+                                startY = 0f,
+                                endY = bh * 0.46f
+                            ),
+                            topLeft = androidx.compose.ui.geometry.Offset(bw * 0.08f, 1.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(bw * 0.84f, bh * 0.42f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(bh * 0.24f)
+                        )
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.90f),
+                                    caustic.copy(alpha = 0.68f),
+                                    Color(0xFF0A3A48).copy(alpha = 0.30f),
+                                    caustic.copy(alpha = 0.72f),
+                                    Color.White.copy(alpha = 0.78f)
+                                )
+                            ),
+                            topLeft = androidx.compose.ui.geometry.Offset(1.8.dp.toPx(), 1.8.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(bw - 3.6.dp.toPx(), bh - 3.6.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius((bh - 3.6.dp.toPx()) / 2f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.0.dp.toPx())
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val labelShadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color(0xCC000000),
+                        offset = androidx.compose.ui.geometry.Offset(0f, 1.2f),
+                        blurRadius = 5f
+                    )
+                    tabs.forEachIndexed { idx, label ->
+                        val selected = idx == selectedIndex
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(50))
+                                .liquidTouch(pressedScale = 0.92f) { onSelect(idx) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (selected) accentColor else Color.White.copy(alpha = 0.88f),
+                                    letterSpacing = 0.15.sp,
+                                    shadow = labelShadow
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -487,41 +556,84 @@ fun MiniPlayerBar(
                 }
             }
             .clickable { onOpenNowPlaying() },
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(50),
         color = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.let { g ->
-            g.baseGlassColor.copy(alpha = g.miniBarBaseAlpha)
+            if (g.isAmoled) Color(0xFF0A0D14).copy(alpha = 0.42f)
+            else g.baseGlassColor.copy(alpha = (g.miniBarBaseAlpha * 0.42f).coerceIn(0.18f, 0.44f))
         },
         border = BorderStroke(
-            if (com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.refractionEnabled) 1.25.dp else 0.95.dp,
+            if (com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.refractionEnabled) 1.35.dp else 1.0.dp,
             when {
-                rawDragY < -20f -> Brush.linearGradient(listOf(Color(0xFFF2C977), Color.White.copy(alpha = 0.92f)))
-                rawDragX < -50f -> Brush.linearGradient(listOf(Color(0xFFF0C674), Color(0xFFF0C674).copy(alpha = 0.60f)))
-                rawDragX > 50f -> Brush.linearGradient(listOf(AuraColors.Cyan, AuraColors.Cyan.copy(alpha = 0.60f)))
-                else -> Brush.linearGradient(
+                rawDragY < -20f -> Brush.linearGradient(listOf(Color(0xFFF2C977), Color.White.copy(alpha = 0.95f)))
+                rawDragX < -50f -> Brush.linearGradient(listOf(Color(0xFFF0C674), Color(0xFFF0C674).copy(alpha = 0.65f)))
+                rawDragX > 50f -> Brush.linearGradient(listOf(AuraColors.Cyan, AuraColors.Cyan.copy(alpha = 0.65f)))
+                else -> Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.borderTopAlpha),
-                        accent.copy(alpha = 0.46f),
-                        Color.White.copy(alpha = 0.14f),
-                        Color(0xFFCDE6FF).copy(alpha = 0.36f * com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.sheenScale)
+                        Color.White.copy(alpha = 0.88f),
+                        Color(0xFFD6EEFF).copy(alpha = 0.34f),
+                        Color.White.copy(alpha = 0.16f),
+                        Color(0xFF9DE8FF).copy(alpha = 0.52f)
                     )
                 )
             }
         ),
-        shadowElevation = 20.dp
+        shadowElevation = 18.dp
     ) {
         val gSheen = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.sheenScale
+        val gCaustic = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current.causticTint
         Box(
             modifier = Modifier.background(
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = (if (rawDragY < -18f) 0.30f else 0.22f) * gSheen),
+                        Color.White.copy(alpha = (if (rawDragY < -18f) 0.34f else 0.24f) * gSheen),
                         Color.White.copy(alpha = 0.05f * gSheen),
                         Color.Transparent,
-                        Color.Black.copy(alpha = 0.20f)
+                        gCaustic.copy(alpha = 0.07f * gSheen),
+                        Color.White.copy(alpha = 0.12f * gSheen)
                     )
                 )
             )
         ) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                if (w <= 12f || h <= 12f) return@Canvas
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.72f * gSheen),
+                            gCaustic.copy(alpha = 0.36f * gSheen),
+                            Color.Transparent
+                        )
+                    ),
+                    start = androidx.compose.ui.geometry.Offset(w * 0.08f, 1.3.dp.toPx()),
+                    end = androidx.compose.ui.geometry.Offset(w * 0.92f, 1.3.dp.toPx()),
+                    strokeWidth = 1.6.dp.toPx()
+                )
+                drawArc(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.50f * gSheen), gCaustic.copy(alpha = 0.34f * gSheen), Color.White.copy(alpha = 0.38f * gSheen))
+                    ),
+                    startAngle = 115f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(3.dp.toPx(), 3.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(h - 6.dp.toPx(), h - 6.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                )
+                drawArc(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.50f * gSheen), gCaustic.copy(alpha = 0.34f * gSheen), Color.White.copy(alpha = 0.38f * gSheen))
+                    ),
+                    startAngle = -65f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(w - h + 3.dp.toPx(), 3.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(h - 6.dp.toPx(), h - 6.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                )
+            }
             // Subtle top swipe-up handle cue inside MiniPlayerBar
             Box(
                 modifier = Modifier

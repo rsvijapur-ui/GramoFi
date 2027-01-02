@@ -73,20 +73,26 @@ data class LiquidGlassConfig(
     val isAmoled: Boolean get() = displayMode == 2
     val isDarkBlur: Boolean get() = displayMode == 1
     val cardBaseAlpha: Float get() = when (displayMode) {
-        2 -> 0.16f + t * 0.36f // Pure OLED contrast glass
-        1 -> 0.22f + t * 0.42f // Deep cinema dark blur
-        else -> 0.14f + t * 0.44f
+        2 -> 0.14f + t * 0.28f // Crisp OLED glass clarity
+        1 -> 0.18f + t * 0.34f // Deep cinema dark blur glass
+        else -> 0.11f + t * 0.32f // Crystal-clear optical Liquid Glass
     }
     val elevatedBaseAlpha: Float get() = when (displayMode) {
-        2 -> 0.26f + t * 0.40f
-        1 -> 0.30f + t * 0.42f
-        else -> 0.22f + t * 0.44f
+        2 -> 0.22f + t * 0.32f
+        1 -> 0.24f + t * 0.36f
+        else -> 0.17f + t * 0.34f
     }
-    val dockBaseAlpha: Float get() = if (displayMode == 2) (0.72f + t * 0.24f) else (0.54f + t * 0.40f)
-    val miniBarBaseAlpha: Float get() = if (displayMode == 2) (0.68f + t * 0.26f) else (0.52f + t * 0.40f)
-    val tabTrackAlpha: Float get() = 0.20f + t * 0.36f
-    val sheenScale: Float get() = if (refractionEnabled) 1.0f else 0.42f
-    val borderTopAlpha: Float get() = if (refractionEnabled) (0.76f - t * 0.16f) else 0.34f
+    val dockBaseAlpha: Float get() = if (displayMode == 2) (0.30f + t * 0.24f) else (0.16f + t * 0.26f)
+    val miniBarBaseAlpha: Float get() = if (displayMode == 2) (0.28f + t * 0.24f) else (0.16f + t * 0.26f)
+    val tabTrackAlpha: Float get() = 0.13f + t * 0.24f
+    val sheenScale: Float get() = if (refractionEnabled) 1.0f else 0.45f
+    val borderTopAlpha: Float get() = if (refractionEnabled) (0.88f - t * 0.12f) else 0.42f
+    val causticTint: Color
+        get() = when (tintTheme) {
+            2 -> Color(0xFF42F5B3) // Emerald glass caustic
+            3 -> Color(0xFFD2A8FF) // Amethyst glass caustic
+            else -> Color(0xFF4CE8FF) // Signature optical aqua/cyan caustic
+        }
     val baseGlassColor: Color
         get() = when {
             displayMode == 2 -> Color(0xFF040507) // True AMOLED dark-glass base
@@ -620,63 +626,64 @@ fun GlassCard(
     )
     val rawBase = if (elevated) glass.elevatedBaseAlpha else glass.cardBaseAlpha
     val baseFill = glass.baseGlassColor.copy(
-        alpha = ((rawBase * 0.90f) + if (onClick != null && pressed) 0.11f else 0f).coerceIn(0.10f, 0.74f)
+        alpha = (rawBase + if (onClick != null && pressed) 0.08f else 0f).coerceIn(0.10f, 0.54f)
     )
     val sheen = glass.sheenScale
-    val rimCool = if (glass.refractionEnabled) Color(0xFFD6EAFF) else Color.White
+    val caustic = if (glass.refractionEnabled) glass.causticTint else Color(0xFFD6EAFF)
     val border = BorderStroke(
-        width = if (elevated || (onClick != null && pressed)) 1.15.dp else if (glass.refractionEnabled) 0.95.dp else 0.8.dp,
-        brush = Brush.linearGradient(
+        width = if (elevated || (onClick != null && pressed)) 1.35.dp else if (glass.refractionEnabled) 1.15.dp else 0.9.dp,
+        brush = Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = (borderAlpha + 0.08f).coerceAtMost(0.82f)),
-                borderTint.copy(alpha = if (elevated || pressed) 0.48f else 0.26f * sheen),
-                Color.White.copy(alpha = if (pressed) 0.18f else 0.06f),
-                rimCool.copy(alpha = (if (elevated) 0.34f else 0.22f) * sheen)
+                Color.White.copy(alpha = (borderAlpha + 0.08f).coerceAtMost(0.94f)),
+                borderTint.copy(alpha = if (elevated || pressed) 0.44f else 0.24f * sheen),
+                caustic.copy(alpha = if (glass.refractionEnabled) 0.26f else 0.10f),
+                Color.White.copy(alpha = (if (elevated) 0.68f else 0.48f) * sheen)
             )
         )
     )
     val view = LocalView.current
     val innerMod = Modifier
         .background(
-            Brush.linearGradient(
+            Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (if (onClick != null && pressed) 0.28f else if (elevated) 0.21f else 0.14f) * sheen),
-                    tint.copy(alpha = if (elevated) 0.08f else 0.035f),
+                    Color.White.copy(alpha = (if (onClick != null && pressed) 0.30f else if (elevated) 0.26f else 0.19f) * sheen),
+                    tint.copy(alpha = if (elevated) 0.06f else 0.025f),
                     Color.Transparent,
-                    rimCool.copy(alpha = 0.045f * sheen),
-                    Color.Black.copy(alpha = 0.10f)
+                    caustic.copy(alpha = if (glass.refractionEnabled) 0.065f else 0.02f),
+                    Color.White.copy(alpha = 0.09f * sheen)
                 )
             )
         )
         .drawBehind {
-            if (glass.refractionEnabled) {
-                // Soft feathered top optical meniscus highlight
+            if (glass.refractionEnabled && size.width > 12f && size.height > 12f) {
+                // Wide glossy upper meniscus specular streak (moulded crystal glass feel)
                 drawLine(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = if (elevated || pressed) 0.72f else 0.50f),
-                            rimCool.copy(alpha = if (elevated || pressed) 0.42f else 0.24f),
+                            Color.White.copy(alpha = if (elevated || pressed) 0.86f else 0.64f),
+                            Color(0xFFD8F4FF).copy(alpha = if (elevated || pressed) 0.54f else 0.34f),
                             Color.Transparent
                         )
                     ),
-                    start = Offset(size.width * 0.06f, 1.1f),
-                    end = Offset(size.width * 0.94f, 1.1f),
-                    strokeWidth = 1.9f
+                    start = Offset(size.width * 0.05f, 1.3f),
+                    end = Offset(size.width * 0.95f, 1.3f),
+                    strokeWidth = 2.2f
                 )
-                // Subtle lower bounce caustic
+                // Inner lower optical bounce caustic
                 drawLine(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            rimCool.copy(alpha = if (elevated) 0.26f else 0.14f),
-                            tint.copy(alpha = 0.16f),
+                            caustic.copy(alpha = if (elevated) 0.42f else 0.26f),
+                            Color.White.copy(alpha = if (elevated) 0.36f else 0.20f),
+                            caustic.copy(alpha = if (elevated) 0.42f else 0.26f),
                             Color.Transparent
                         )
                     ),
-                    start = Offset(size.width * 0.16f, size.height - 1.1f),
-                    end = Offset(size.width * 0.84f, size.height - 1.1f),
-                    strokeWidth = 1.2f
+                    start = Offset(size.width * 0.10f, size.height - 1.3f),
+                    end = Offset(size.width * 0.90f, size.height - 1.3f),
+                    strokeWidth = 1.6f
                 )
             }
         }
@@ -685,7 +692,7 @@ fun GlassCard(
         shape = shape,
         color = baseFill,
         border = border,
-        shadowElevation = if (elevated) 16.dp else 8.dp,
+        shadowElevation = if (elevated) 16.dp else 10.dp,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -709,7 +716,7 @@ fun GlassCard(
 }
 
 /**
- * Glossy circular Liquid Glass lens button with elastic spring touch + convex sheen bloom + haptic tick.
+ * 3D Crystal Water-Droplet circular Liquid Glass button with aqua caustic refraction ring + meniscus gloss.
  */
 @Composable
 fun LiquidGlassCircleButton(
@@ -720,35 +727,36 @@ fun LiquidGlassCircleButton(
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalLiquidGlassConfig.current
+    val caustic = if (glass.refractionEnabled) glass.causticTint else Color(0xFFD6EAFF)
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.84f else 1f,
-        animationSpec = spring(dampingRatio = 0.44f, stiffness = 470f),
+        targetValue = if (pressed) 0.85f else 1f,
+        animationSpec = spring(dampingRatio = 0.40f, stiffness = 490f),
         label = "lensPress"
     )
     val glowAlpha by animateFloatAsState(
-        targetValue = (if (pressed) 0.62f else 0.34f) * glass.sheenScale,
-        animationSpec = tween(if (pressed) 80 else 180),
+        targetValue = (if (pressed) 0.66f else 0.42f) * glass.sheenScale,
+        animationSpec = tween(if (pressed) 70 else 170),
         label = "lensGlow"
     )
 
     Surface(
         shape = CircleShape,
-        color = glass.baseGlassColor.copy(alpha = (glass.elevatedBaseAlpha + if (pressed) 0.16f else 0f).coerceIn(0.24f, 0.82f)),
+        color = glass.baseGlassColor.copy(alpha = (glass.elevatedBaseAlpha * 0.72f + if (pressed) 0.14f else 0f).coerceIn(0.14f, 0.56f)),
         border = BorderStroke(
-            if (pressed) 1.45.dp else 1.2.dp,
-            Brush.linearGradient(
+            if (pressed) 1.55.dp else 1.3.dp,
+            Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (pressed) 0.98f else glass.borderTopAlpha),
-                    tint.copy(alpha = if (pressed) 0.82f else 0.48f),
-                    Color.White.copy(alpha = if (pressed) 0.26f else 0.14f),
-                    Color(0xFFCDE6FF).copy(alpha = if (glass.refractionEnabled) 0.42f else 0.22f)
+                    Color.White.copy(alpha = if (pressed) 0.98f else 0.92f),
+                    caustic.copy(alpha = if (pressed) 0.72f else 0.36f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = if (glass.refractionEnabled) 0.78f else 0.36f)
                 )
             )
         ),
-        shadowElevation = if (pressed) 4.dp else 12.dp,
+        shadowElevation = if (pressed) 6.dp else 14.dp,
         modifier = modifier
             .size(size)
             .graphicsLayer {
@@ -769,36 +777,50 @@ fun LiquidGlassCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = glowAlpha),
-                            Color.White.copy(alpha = if (pressed) 0.12f else 0.05f),
-                            Color.Transparent,
-                            tint.copy(alpha = if (pressed) 0.24f else 0.13f)
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.12f * glass.sheenScale),
+                            caustic.copy(alpha = 0.06f * glass.sheenScale),
+                            caustic.copy(alpha = (if (pressed) 0.28f else 0.18f) * glass.sheenScale)
                         )
                     )
                 )
                 .drawBehind {
-                    if (glass.refractionEnabled) {
-                        // Top domed crescent glass reflection
-                        drawArc(
-                            color = Color.White.copy(alpha = if (pressed) 0.82f else 0.48f),
-                            startAngle = 210f,
-                            sweepAngle = 120f,
-                            useCenter = false,
-                            topLeft = Offset(size.toPx() * 0.10f, size.toPx() * 0.06f),
-                            size = androidx.compose.ui.geometry.Size(size.toPx() * 0.80f, size.toPx() * 0.48f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (pressed) 2.0f else 1.5f)
+                    val px = this.size.minDimension
+                    if (glass.refractionEnabled && px > 12f) {
+                        // Inner optical aqua/cyan caustic ring matching the bottom-bar bubble
+                        drawCircle(
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = glowAlpha),
+                                    caustic.copy(alpha = 0.58f),
+                                    Color(0xFF0A3A48).copy(alpha = 0.32f),
+                                    caustic.copy(alpha = 0.65f),
+                                    Color.White.copy(alpha = 0.64f)
+                                )
+                            ),
+                            radius = (px / 2f) - 2.2.dp.toPx(),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.9.dp.toPx())
                         )
-                        // Subtle bottom bounce-light rim arc
+                        // Top domed crescent glass meniscus reflection
                         drawArc(
-                            color = Color(0xFFCDE6FF).copy(alpha = 0.28f),
-                            startAngle = 35f,
-                            sweepAngle = 110f,
+                            color = Color.White.copy(alpha = if (pressed) 0.90f else 0.64f),
+                            startAngle = 212f,
+                            sweepAngle = 116f,
                             useCenter = false,
-                            topLeft = Offset(size.toPx() * 0.14f, size.toPx() * 0.48f),
-                            size = androidx.compose.ui.geometry.Size(size.toPx() * 0.72f, size.toPx() * 0.44f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1f)
+                            topLeft = Offset(px * 0.12f, px * 0.07f),
+                            size = androidx.compose.ui.geometry.Size(px * 0.76f, px * 0.44f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (pressed) 2.2f else 1.7f)
+                        )
+                        // Lower internal caustic bounce arc
+                        drawArc(
+                            color = caustic.copy(alpha = 0.48f),
+                            startAngle = 32f,
+                            sweepAngle = 116f,
+                            useCenter = false,
+                            topLeft = Offset(px * 0.15f, px * 0.49f),
+                            size = androidx.compose.ui.geometry.Size(px * 0.70f, px * 0.42f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25f)
                         )
                     }
                 },

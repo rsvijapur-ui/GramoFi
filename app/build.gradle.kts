@@ -13,8 +13,8 @@ android {
         applicationId = "com.byraghu.gramofi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.7.0"
+        versionCode = 27
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -309,51 +309,54 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
                             targetState == NavTab.PLAYING -> {
                                 (androidx.compose.animation.slideInVertically(
                                     animationSpec = androidx.compose.animation.core.spring(
-                                        dampingRatio = 0.78f,
-                                        stiffness = 340f
+                                        dampingRatio = 0.84f,
+                                        stiffness = 300f
                                     )
-                                ) { fullH -> (fullH * 0.42f).toInt() } +
-                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(210)))
+                                ) { fullH -> (fullH * 0.34f).toInt() } +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(230)))
                                     .togetherWith(
-                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) +
                                             androidx.compose.animation.scaleOut(
-                                                targetScale = 0.96f,
-                                                animationSpec = androidx.compose.animation.core.tween(180)
+                                                targetScale = 0.965f,
+                                                animationSpec = androidx.compose.animation.core.tween(200)
                                             )
                                     )
                             }
                             initialState == NavTab.PLAYING -> {
-                                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
                                     androidx.compose.animation.scaleIn(
-                                        initialScale = 0.96f,
-                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.84f, stiffness = 400f)
+                                        initialScale = 0.965f,
+                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 340f)
                                     ))
                                     .togetherWith(
                                         androidx.compose.animation.slideOutVertically(
-                                            animationSpec = androidx.compose.animation.core.tween(210)
-                                        ) { fullH -> (fullH * 0.48f).toInt() } +
-                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
+                                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 320f)
+                                        ) { fullH -> (fullH * 0.38f).toInt() } +
+                                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(190))
                                     )
                             }
                             else -> {
                                 val forward = targetState.ordinal >= initialState.ordinal
                                 val slideIn = androidx.compose.animation.slideInHorizontally(
                                     animationSpec = androidx.compose.animation.core.spring(
-                                        dampingRatio = 0.80f,
+                                        dampingRatio = 0.86f,
+                                        stiffness = 320f
+                                    )
+                                ) { fullW -> if (forward) (fullW * 0.20f).toInt() else -(fullW * 0.20f).toInt() }
+                                val slideOut = androidx.compose.animation.slideOutHorizontally(
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                        dampingRatio = 0.90f,
                                         stiffness = 360f
                                     )
-                                ) { fullW -> if (forward) (fullW * 0.24f).toInt() else -(fullW * 0.24f).toInt() }
-                                val slideOut = androidx.compose.animation.slideOutHorizontally(
-                                    animationSpec = androidx.compose.animation.core.tween(185)
-                                ) { fullW -> if (forward) -(fullW * 0.18f).toInt() else (fullW * 0.18f).toInt() }
+                                ) { fullW -> if (forward) -(fullW * 0.14f).toInt() else (fullW * 0.14f).toInt() }
                                 (slideIn +
-                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(210)) +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
                                     androidx.compose.animation.scaleIn(
                                         initialScale = 0.985f,
-                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.84f, stiffness = 420f)
+                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 360f)
                                     ))
                                     .togetherWith(
-                                        slideOut + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(155))
+                                        slideOut + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(170))
                                     )
                             }
                         }
@@ -510,9 +513,9 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color(0x9904060D),
-                                    Color(0xE004060D),
-                                    Color(0xF504060D)
+                                    Color(0x2803050C),
+                                    Color(0x4E03050C),
+                                    Color(0x6603050C)
                                 )
                             )
                         )
@@ -718,6 +721,7 @@ private fun GlassNavigationBar(
     val entries = NavTab.entries
     val selectedIdx = entries.indexOf(currentTab).coerceAtLeast(0)
     val activeAccent = if (currentTab == NavTab.DAC_EQ && dacConnected) AuraColors.Emerald else AuraColors.Gold
+    val causticTint = if (currentTab == NavTab.DAC_EQ && dacConnected) Color(0xFF42F5B3) else Color(0xFF4CE8FF)
     val view = LocalView.current
     val density = LocalDensity.current
     val latestOnSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
@@ -729,229 +733,352 @@ private fun GlassNavigationBar(
 
     LaunchedEffect(tapBounceIdx) {
         if (tapBounceIdx >= 0) {
-            delay(170)
+            delay(180)
             tapBounceIdx = -1
         }
     }
 
     val dockScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isDragging) 1.022f else 1f,
+        targetValue = if (isDragging) 1.024f else 1f,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.44f, stiffness = 460f),
         label = "dockScale"
     )
 
     val glass = com.auradac.player.ui.theme.LocalLiquidGlassConfig.current
+    // Crystal-clear optical capsule fill so vibrant blurred album art refracts right through
+    val capsuleFillAlpha = when {
+        glass.isAmoled -> (0.28f + (glass.clarityPercent - 10) * 0.0028f).coerceIn(0.28f, 0.52f)
+        else -> (0.14f + (glass.clarityPercent - 10) * 0.0028f).coerceIn(0.14f, 0.40f)
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .height(68.dp)
+            .padding(horizontal = 12.dp)
+            .height(70.dp)
             .graphicsLayer {
                 scaleX = dockScale
                 scaleY = dockScale
             },
-        shape = RoundedCornerShape(34.dp),
-        color = glass.baseGlassColor.copy(alpha = (glass.dockBaseAlpha + if (isDragging) 0.04f else 0f).coerceAtMost(0.96f)),
+        shape = RoundedCornerShape(50),
+        color = Color(0xFF101622).copy(alpha = capsuleFillAlpha + if (isDragging) 0.05f else 0f),
         border = BorderStroke(
-            if (isDragging) 1.4.dp else if (glass.refractionEnabled) 1.2.dp else 0.95.dp,
-            Brush.linearGradient(
+            width = if (isDragging) 1.65.dp else 1.4.dp,
+            brush = Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (isDragging) 0.88f else glass.borderTopAlpha),
-                    activeAccent.copy(alpha = if (isDragging) 0.68f else 0.38f),
-                    Color.White.copy(alpha = 0.14f),
-                    Color(0xFFCDE6FF).copy(alpha = 0.38f * glass.sheenScale)
+                    Color.White.copy(alpha = 0.92f),
+                    Color(0xFFD9EEFF).copy(alpha = 0.42f),
+                    Color.White.copy(alpha = 0.22f),
+                    Color(0xFFB5ECFF).copy(alpha = 0.72f)
                 )
             )
         ),
-        shadowElevation = if (isDragging) 26.dp else 22.dp
+        shadowElevation = if (isDragging) 28.dp else 20.dp
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.22f * glass.sheenScale),
-                            Color.White.copy(alpha = 0.04f * glass.sheenScale),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.18f)
-                        )
-                    )
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            val itemWidth = maxWidth / entries.size
-            val itemWidthPx = with(density) { itemWidth.toPx() }
-            val maxDropletPx = (itemWidthPx * (entries.size - 1)).coerceAtLeast(1f)
+            // Optical bevelled capsule glass reflections + curved left/right refraction arcs
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                if (w <= 8f || h <= 8f) return@Canvas
+                val r = h / 2f
 
-            val settledDropletX by androidx.compose.animation.core.animateDpAsState(
-                targetValue = itemWidth * selectedIdx,
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.48f, stiffness = 420f),
-                label = "dockDroplet"
-            )
-            val liveDropletX = if (isDragging) {
-                with(density) { dragDropletPx.coerceIn(0f, maxDropletPx).toDp() }
-            } else {
-                settledDropletX
+                // Wide glossy upper meniscus reflection band
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.34f * glass.sheenScale),
+                            Color.White.copy(alpha = 0.11f * glass.sheenScale),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = h * 0.50f
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(2.dp.toPx(), 1.5.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(w - 4.dp.toPx(), h * 0.48f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r)
+                )
+
+                // Soft lower internal optical bounce glow
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color(0xFFC2F0FF).copy(alpha = 0.34f * glass.sheenScale),
+                            Color.White.copy(alpha = 0.48f * glass.sheenScale),
+                            Color(0xFFC2F0FF).copy(alpha = 0.34f * glass.sheenScale),
+                            Color.Transparent
+                        )
+                    ),
+                    start = androidx.compose.ui.geometry.Offset(r * 0.7f, h - 2.2.dp.toPx()),
+                    end = androidx.compose.ui.geometry.Offset(w - r * 0.7f, h - 2.2.dp.toPx()),
+                    strokeWidth = 2.0.dp.toPx()
+                )
+
+                // Secondary inner left rounded cap glass thickness arc
+                drawArc(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color(0xFF7BE3FF).copy(alpha = 0.25f), Color.White.copy(alpha = 0.40f))
+                    ),
+                    startAngle = 115f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(3.5.dp.toPx(), 3.5.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(h - 7.dp.toPx(), h - 7.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
+                )
+                // Secondary inner right rounded cap glass thickness arc
+                drawArc(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color(0xFF7BE3FF).copy(alpha = 0.25f), Color.White.copy(alpha = 0.40f))
+                    ),
+                    startAngle = -65f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(w - h + 3.5.dp.toPx(), 3.5.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(h - 7.dp.toPx(), h - 7.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
+                )
             }
 
-            // BOTH Tap AND Swipe supported seamlessly with bouncy liquid physics!
+            val totalBarWidth = maxWidth
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(itemWidthPx) {
-                        detectTapGestures(
-                            onTap = { offset ->
-                                val idx = (offset.x / itemWidthPx).toInt().coerceIn(0, entries.lastIndex)
-                                tapBounceIdx = idx
-                                runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                                latestOnSelect(entries[idx])
-                            }
-                        )
-                    }
-                    .pointerInput(itemWidthPx) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { startOffset ->
-                                isDragging = true
-                                val targetStart = (startOffset.x - itemWidthPx / 2f).coerceIn(0f, maxDropletPx)
-                                dragDropletPx = (itemWidthPx * latestSelectedIdx) * 0.25f + targetStart * 0.75f
-                                runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                dragDropletPx = (dragDropletPx + dragAmount).coerceIn(0f, maxDropletPx)
-                                val hoverIdx = ((dragDropletPx + itemWidthPx * 0.5f) / itemWidthPx)
-                                    .toInt()
-                                    .coerceIn(0, entries.lastIndex)
-                                if (hoverIdx != latestSelectedIdx) {
-                                    tapBounceIdx = hoverIdx
-                                    runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                                    latestOnSelect(entries[hoverIdx])
-                                }
-                            },
-                            onDragEnd = {
-                                val finalIdx = ((dragDropletPx + itemWidthPx * 0.5f) / itemWidthPx)
-                                    .toInt()
-                                    .coerceIn(0, entries.lastIndex)
-                                if (finalIdx != latestSelectedIdx) {
-                                    latestOnSelect(entries[finalIdx])
-                                }
-                                isDragging = false
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                            }
-                        )
-                    }
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
             ) {
-                // Sliding Liquid Glass Lens Droplet with bouncy stretch
-                val dropletBounce by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (isDragging) 1.09f else if (tapBounceIdx >= 0) 0.90f else 1f,
-                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.38f, stiffness = 500f),
-                    label = "dropletBounce"
+                val innerW = totalBarWidth - 8.dp
+                val itemWidth = innerW / entries.size
+                val itemWidthPx = with(density) { itemWidth.toPx() }
+                val maxDropletPx = (itemWidthPx * (entries.size - 1)).coerceAtLeast(1f)
+
+                val settledDropletX by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = itemWidth * selectedIdx,
+                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.48f, stiffness = 430f),
+                    label = "dockDroplet"
                 )
-                Surface(
-                    modifier = Modifier
-                        .size(width = itemWidth, height = 56.dp)
-                        .graphicsLayer {
-                            translationX = with(density) { liveDropletX.toPx() }
-                            scaleX = dropletBounce
-                            scaleY = if (isDragging) 1.05f else dropletBounce
-                        },
-                    shape = RoundedCornerShape(28.dp),
-                    color = activeAccent.copy(alpha = if (isDragging) 0.34f else 0.24f),
-                    border = BorderStroke(
-                        if (isDragging) 1.3.dp else 1.0.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDragging) 0.88f else 0.65f),
-                                activeAccent.copy(alpha = if (isDragging) 0.92f else 0.72f),
-                                Color.White.copy(alpha = 0.16f)
-                            )
-                        )
-                    )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDragging) 0.32f else 0.22f),
-                                        Color.Transparent,
-                                        activeAccent.copy(alpha = 0.10f)
-                                    )
-                                )
-                            )
-                    )
+                val liveDropletX = if (isDragging) {
+                    with(density) { dragDropletPx.coerceIn(0f, maxDropletPx).toDp() }
+                } else {
+                    settledDropletX
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    entries.forEachIndexed { idx, tab ->
-                        val selected = currentTab == tab
-                        val itemAccent = if (tab == NavTab.DAC_EQ && dacConnected) AuraColors.Emerald else AuraColors.Gold
-                        val iconBounce by androidx.compose.animation.core.animateFloatAsState(
-                            targetValue = if (tapBounceIdx == idx) 0.78f else if (selected) 1.12f else 1f,
-                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.38f, stiffness = 520f),
-                            label = "dockIconBounce_$idx"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(28.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = iconBounce
-                                    scaleY = iconBounce
+                // BOTH Tap AND Fluid Water-Droplet Swipe
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(itemWidthPx) {
+                            detectTapGestures(
+                                onTap = { offset ->
+                                    val idx = (offset.x / itemWidthPx).toInt().coerceIn(0, entries.lastIndex)
+                                    tapBounceIdx = idx
+                                    runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                                    latestOnSelect(entries[idx])
                                 }
-                            ) {
-                                Box {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label,
-                                        tint = if (selected) itemAccent else Color.White.copy(alpha = 0.60f),
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                    if (tab == NavTab.DAC_EQ && dacConnected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .align(Alignment.TopEnd)
-                                                .clip(CircleShape)
-                                                .background(AuraColors.Emerald)
-                                        )
+                            )
+                        }
+                        .pointerInput(itemWidthPx) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { startOffset ->
+                                    isDragging = true
+                                    val targetStart = (startOffset.x - itemWidthPx / 2f).coerceIn(0f, maxDropletPx)
+                                    dragDropletPx = (itemWidthPx * latestSelectedIdx) * 0.25f + targetStart * 0.75f
+                                    runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragDropletPx = (dragDropletPx + dragAmount).coerceIn(0f, maxDropletPx)
+                                    val hoverIdx = ((dragDropletPx + itemWidthPx * 0.5f) / itemWidthPx)
+                                        .toInt()
+                                        .coerceIn(0, entries.lastIndex)
+                                    if (hoverIdx != latestSelectedIdx) {
+                                        tapBounceIdx = hoverIdx
+                                        runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                                        latestOnSelect(entries[hoverIdx])
                                     }
+                                },
+                                onDragEnd = {
+                                    val finalIdx = ((dragDropletPx + itemWidthPx * 0.5f) / itemWidthPx)
+                                        .toInt()
+                                        .coerceIn(0, entries.lastIndex)
+                                    if (finalIdx != latestSelectedIdx) {
+                                        latestOnSelect(entries[finalIdx])
+                                    }
+                                    isDragging = false
+                                },
+                                onDragCancel = {
+                                    isDragging = false
                                 }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.58f),
-                                    maxLines = 1
-                                )
+                            )
+                        }
+                ) {
+                    // 3D Crystal Water-Droplet Lens Bubble (matches reference aqua-refracted optical bubble!)
+                    val dropletScaleX by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isDragging) 1.14f else if (tapBounceIdx >= 0) 0.91f else 1.03f,
+                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.36f, stiffness = 500f),
+                        label = "dropletScaleX"
+                    )
+                    val dropletScaleY by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isDragging) 1.08f else if (tapBounceIdx >= 0) 0.92f else 1.0f,
+                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.36f, stiffness = 500f),
+                        label = "dropletScaleY"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = itemWidth, height = 62.dp)
+                            .graphicsLayer {
+                                translationX = with(density) { liveDropletX.toPx() }
+                                scaleX = dropletScaleX
+                                scaleY = dropletScaleY
+                            }
+                            .clip(RoundedCornerShape(50))
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                            val bw = size.width
+                            val bh = size.height
+                            if (bw <= 8f || bh <= 8f) return@Canvas
+                            val cr = androidx.compose.ui.geometry.CornerRadius(bh / 2f, bh / 2f)
+
+                            // Clear lens center with faint aqua caustic depth rim
+                            drawRoundRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.14f),
+                                        causticTint.copy(alpha = 0.08f),
+                                        causticTint.copy(alpha = 0.28f)
+                                    ),
+                                    center = androidx.compose.ui.geometry.Offset(bw * 0.5f, bh * 0.44f),
+                                    radius = bw * 0.68f
+                                ),
+                                cornerRadius = cr
+                            )
+
+                            // Upper bright glass dome meniscus reflection
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.58f),
+                                        Color.White.copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    startY = 0f,
+                                    endY = bh * 0.46f
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(bw * 0.10f, 1.5.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(bw * 0.80f, bh * 0.40f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(bh * 0.24f, bh * 0.24f)
+                            )
+
+                            // Inner luminous cyan/emerald optical caustic refraction ring
+                            drawRoundRect(
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.88f),
+                                        causticTint.copy(alpha = 0.62f),
+                                        Color(0xFF0A3A48).copy(alpha = 0.38f),
+                                        causticTint.copy(alpha = 0.72f),
+                                        Color.White.copy(alpha = 0.78f)
+                                    )
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(2.5.dp.toPx(), 2.5.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(bw - 5.dp.toPx(), bh - 5.dp.toPx()),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius((bh - 5.dp.toPx()) / 2f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx())
+                            )
+
+                            // Outer crisp razor-thin crystal rim
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.96f),
+                                        Color.White.copy(alpha = 0.30f),
+                                        Color.White.copy(alpha = 0.82f)
+                                    )
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(0.8.dp.toPx(), 0.8.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(bw - 1.6.dp.toPx(), bh - 1.6.dp.toPx()),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius((bh - 1.6.dp.toPx()) / 2f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25.dp.toPx())
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val labelShadow = androidx.compose.ui.graphics.Shadow(
+                            color = Color(0xCC000000),
+                            offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
+                            blurRadius = 6f
+                        )
+                        entries.forEachIndexed { idx, tab ->
+                            val selected = currentTab == tab
+                            val itemAccent = if (tab == NavTab.DAC_EQ && dacConnected) AuraColors.Emerald else activeAccent
+                            val iconBounce by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (tapBounceIdx == idx) 0.80f else if (selected) 1.12f else 1f,
+                                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.38f, stiffness = 520f),
+                                label = "dockIconBounce_$idx"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(62.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = iconBounce
+                                        scaleY = iconBounce
+                                    }
+                                ) {
+                                    Box {
+                                        // Subtle dark halo behind icon so white stays crisp over bright album art
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            tint = Color(0x99000000),
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .graphicsLayer { translationY = 1.4.dp.toPx() }
+                                        )
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) itemAccent else Color.White.copy(alpha = 0.94f),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        if (tab == NavTab.DAC_EQ && dacConnected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.5.dp)
+                                                    .align(Alignment.TopEnd)
+                                                    .clip(CircleShape)
+                                                    .background(AuraColors.Emerald)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = tab.label,
+                                        style = androidx.compose.ui.text.TextStyle(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (selected) itemAccent else Color.White.copy(alpha = 0.92f),
+                                            shadow = labelShadow
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
-                // Subtle bottom swipe track cue inside the dock glass
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 1.dp)
-                        .size(width = 34.dp, height = 2.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = if (isDragging) 0.58f else 0.22f))
-                )
             }
         }
     }

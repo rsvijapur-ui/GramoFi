@@ -45,7 +45,7 @@
 | **🎧 Every Audio Format** | Lossless Hi-Res (`FLAC`, `WAV`, `ALAC`, `AIFF`), 1-bit DSD (`DSF`, `DFF`), and daily formats (`MP3`, `AAC`, `OGG`, `OPUS`) |
 | **📊 Bitrate &amp; Hi-Res DAC** | Up to **32-bit / 384 kHz PCM**, DSD/DoP passthrough &amp; Catmull-Rom 2×/4× upsampler with live signal path readout |
 | **🎵 IEM &amp; Planar Tuning** | Dedicated **CCA PLA13 Planar** studio profile, 5 gain stages (`-6 dB` to `+2 dB` guarded), 10-band Parametric EQ |
-| **✨ Glass &amp; Retro UI (`v2.7.0`)** | **11 pure Glass &amp; Retro decks** (true 1024-pt FFT beat-synced), **`Adaptive` / `Dark Blur` / `AMOLED` Glass**, **Clear ↔ Frosted** slider at **120 Hz** |
+| **✨ Crystal Liquid Glass (`v2.8.0`)** | **Full-app 3D optical glass** with aqua caustic refraction across every card, tab, Mini-Player &amp; floating capsule dock, **11 pure Glass &amp; Retro decks**, **`AMOLED` mode**, **120 Hz fluid swipes** |
 | **🎧 TWS / BT Upscaler** | Rescues **any Bluetooth headphones or budget TWS** with SBC/AAC de-mud, SBR treble air recovery &amp; `-2.5 dBFS` anti-clip headroom |
 
 ---
@@ -157,18 +157,19 @@ Built especially for listeners using **In-Ear Monitors (IEMs)**, **Planar Magnet
 
 ---
 
-## 7. `Liquid Glass`, `AMOLED` &amp; 11 Glass &amp; Retro Decks (`v2.7.0`)
+## 7. Full Crystal 3D `Liquid Glass`, `AMOLED` &amp; 11 Glass &amp; Retro Decks (`v2.8.0`)
 
-- **Live `Clear ↔ Frosted` Transparency Slider (`10%–100%`):** Instant presets (**`Clear`**, **`Liquid`**, **`Frosted`**) morph cards, tabs, Mini-Player, and floating bottom Dock in real time.
+- **Full-App Crystal Optical Glass (`v2.8.0`):** Every card, button, segmented tab (`Songs / Albums / Artists`, `USB DAC / Parametric EQ`), Mini-Player, Deck Gallery sheet, Now Playing `‹ STYLE ▾ ›` pill, Play/Pause dome, and floating bottom capsule dock share the same **crystal-clear 3D glass bevel** with **aqua-cyan caustic refraction**, upper meniscus sheen, and drop-shadowed readability.
+- **Silky 120 Hz Fluid Swipe Motion (`v2.8.0`):** Tuned damped springs across tab navigation, horizontal bottom-dock water-droplet drag stretch, Mini-Player swipe up/left/right, and Now Playing eject-to-side / drop-from-top deck swaps.
+- **Live `Clear ↔ Frosted` Transparency Slider (`10%–100%`):** Instant presets (**`Clear`**, **`Liquid`**, **`Frosted`**) morph all glass surfaces in real time.
 - **3 Display Glass Modes:** **`Adaptive`** (luminous album-matched blurred poster), **`Dark Blur`** (deep cinema glass), and **`AMOLED`** (true `#000000` black OLED background with subtle adaptive album glow).
-- **Optical Refraction &amp; Rim Sheen Toggle:** Curved meniscus specular highlights, chromatic crystal edges, domed circular lens buttons, and elastic bouncy press feedback.
 - **4 Glass Tint Themes:** **`Adaptive`**, **`Crystal`**, **`Emerald`**, and **`Amethyst`**.
 - **11 Pure Glass &amp; Retro Player Decks (Instant `‹ STYLE ▾ ›` Switcher):**
   - **5 Classics:** `TAPE` (Retro Cassette), `DISC` (Vinyl / CD), `GLASS` (Liquid Glass Poster), `PRISM` (Prism Liquid Glass), `ORB` (Liquid Glass Orb)
   - **6 New Flagships:** `HI-FI` (Glass Hi-Fi Deck with amber LED meters), `ACRYL` (Clear Acrylic Platter), `JEWEL` (Glass Jewel CD Case), `TUBE` (Amber Glass Tube Amp), `FRAME` (Retro Frosted Frame), `DOOR` (Liquid Walkman Door)
 - **True 1024-pt Radix-2 FFT &amp; Beat Aura:** Zero-aliasing live spectrum analyzer &amp; spectral-flux beat detector drive deck visuals and subtle blurred-poster breathing at **120 Hz**.
 - **TWS &amp; Bluetooth Hi-Res Upscaler:** Auto-detects Bluetooth headphones, neckbands &amp; budget TWS with **`Auto BT`**, **`Budget TWS`**, **`Hi-Res Air`**, and **`Vocal &amp; Bass`** modes (`-2.5 dBFS` anti-clip BT headroom).
-- **v2.7.0 USB DAC &amp; DSP Fixes:** Added **Micro-Detail Transient Restorer**, **Binaural Center Focus**, 1-tap **`USB Reference Master`**, fixed independent **Headphone Crossfeed**, removed **Tube/Vinyl DC bias**, upgraded **Auto-Preamp** to smart RSS headroom, and added gentle **Sleep Timer fade-out**.
+- **USB DAC &amp; DSP Suite:** **Micro-Detail Transient Restorer**, **Binaural Center Focus**, 1-tap **`USB Reference Master`**, independent **Headphone Crossfeed**, zero-DC Tube/Vinyl warmth, smart RSS Auto-Preamp headroom, and gentle **Sleep Timer fade-out**.
 - **Smart Offline Library:** Automatically excludes call recordings, voice notes &amp; ringtones, deduplicates tracks, supports **`New → Old` / `Old → New`** sorting, true **no-repeat Fisher-Yates shuffle**, queue editing, playlists, SAF custom folders, and **Delete from Device**.
 
 ---
@@ -187,7 +188,7 @@ Built especially for listeners using **In-Ear Monitors (IEMs)**, **Planar Magnet
 ## Download &amp; Auto-Updates
 
 - **Orion Store:** Search **`GramoFi`** inside Orion Store *(Catalogue ID: `gramofi`)*
-- **Latest APK (Direct):** [GitHub Releases (`v2.7.0`)](https://github.com/rsvijapur-ui/GramoFi/releases/latest)
+- **Latest APK (Direct):** [GitHub Releases (`v2.8.0`)](https://github.com/rsvijapur-ui/GramoFi/releases/latest)
 - **Obtainium:** Import [`gramofi-obtainium-export.json`](gramofi-obtainium-export.json) (**Import/Export → Obtainium import**) or add `https://github.com/rsvijapur-ui/GramoFi` directly.
 - **Package ID:** `com.byraghu.gramofi`
 

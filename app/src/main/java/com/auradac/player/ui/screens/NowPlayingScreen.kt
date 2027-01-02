@@ -429,11 +429,22 @@ fun NowPlayingScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // Effortless 3-tap Liquid Glass Deck Switcher: ‹ Prev | STYLE ▾ Gallery | › Next
+                        // Effortless 3-tap Crystal Liquid Glass Deck Switcher: ‹ Prev | STYLE ▾ Gallery | › Next
                         Surface(
-                            color = RtfAmberDim,
+                            color = Color(0xFF101622).copy(alpha = 0.24f),
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(0.95.dp, RtfAmber.copy(alpha = 0.66f))
+                            border = BorderStroke(
+                                1.25.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.92f),
+                                        Color(0xFF4CE8FF).copy(alpha = 0.42f),
+                                        Color.White.copy(alpha = 0.20f),
+                                        Color(0xFF9BEAFF).copy(alpha = 0.68f)
+                                    )
+                                )
+                            ),
+                            shadowElevation = 12.dp
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
@@ -655,32 +666,30 @@ fun NowPlayingScreen(
                     ) {}
                 }
 
-                // ═══ DECK EJECT-TO-SIDE & DROP-FROM-TOP SWAP TRANSITION (ALL 5 MODES!) ═══
+                // ═══ DECK EJECT-TO-SIDE & DROP-FROM-TOP SWAP TRANSITION (SILKY 120 Hz!) ═══
                 AnimatedContent(
                     targetState = Pair(track, deckStyle),
                     transitionSpec = {
-                        // New deck DROPS IN FROM THE TOP and seats with a spring bounce!
                         val enter = slideInVertically(
                             animationSpec = spring(
-                                dampingRatio = 0.62f,
-                                stiffness = 280f
+                                dampingRatio = 0.72f,
+                                stiffness = 310f
                             )
-                        ) { fullH -> -(fullH * 1.18f).toInt() } +
+                        ) { fullH -> -(fullH * 1.08f).toInt() } +
                             scaleIn(
-                                initialScale = 0.90f,
-                                animationSpec = spring(dampingRatio = 0.66f, stiffness = 310f)
+                                initialScale = 0.92f,
+                                animationSpec = spring(dampingRatio = 0.74f, stiffness = 330f)
                             ) +
-                            fadeIn(tween(180))
+                            fadeIn(tween(200))
 
-                        // Old deck EJECTS OUT TO THE SIDE!
                         val exit = slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
-                        ) { fullW -> if (swipeDir >= 0) -(fullW * 1.15f).toInt() else (fullW * 1.15f).toInt() } +
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 340f)
+                        ) { fullW -> if (swipeDir >= 0) -(fullW * 1.10f).toInt() else (fullW * 1.10f).toInt() } +
                             scaleOut(
-                                targetScale = 0.86f,
-                                animationSpec = tween(240)
+                                targetScale = 0.88f,
+                                animationSpec = tween(220)
                             ) +
-                            fadeOut(tween(200))
+                            fadeOut(tween(190))
 
                         ContentTransform(
                             targetContentEnter = enter,
@@ -1250,20 +1259,21 @@ fun NowPlayingScreen(
             )
             Surface(
                 shape = CircleShape,
-                color = Color.Transparent,
+                color = Color(0xFF0E1624).copy(alpha = 0.28f),
                 border = BorderStroke(
-                    1.5.dp,
-                    Brush.linearGradient(
+                    1.6.dp,
+                    Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.96f),
-                            RtfAmber.copy(alpha = 0.86f),
-                            RtfBrushed.copy(alpha = 0.60f)
+                            Color.White.copy(alpha = 0.98f),
+                            Color(0xFF4CE8FF).copy(alpha = 0.62f),
+                            Color.White.copy(alpha = 0.22f),
+                            Color(0xFFB5ECFF).copy(alpha = 0.85f)
                         )
                     )
                 ),
-                shadowElevation = 22.dp,
+                shadowElevation = 24.dp,
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(74.dp)
                     .graphicsLayer {
                         scaleX = playScale
                         scaleY = playScale
@@ -1279,22 +1289,48 @@ fun NowPlayingScreen(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    RtfCream,
-                                    Color(0xFFEDE2CE),
-                                    Color(0xFFDFC798)
-                                )
-                            )
-                        )
+                    modifier = Modifier.fillMaxSize()
                 ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        if (size.minDimension <= 8f) return@Canvas
+                        val d = size.minDimension
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color(0xFF4CE8FF).copy(alpha = 0.14f),
+                                    Color(0xFF4CE8FF).copy(alpha = 0.34f)
+                                )
+                            ),
+                            radius = d / 2f
+                        )
+                        drawCircle(
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.92f),
+                                    Color(0xFF4CE8FF).copy(alpha = 0.72f),
+                                    Color(0xFF0A3A48).copy(alpha = 0.36f),
+                                    Color(0xFF4CE8FF).copy(alpha = 0.78f),
+                                    Color.White.copy(alpha = 0.82f)
+                                )
+                            ),
+                            radius = (d / 2f) - 2.6.dp.toPx(),
+                            style = Stroke(width = 2.4.dp.toPx())
+                        )
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.78f),
+                            startAngle = 212f,
+                            sweepAngle = 116f,
+                            useCenter = false,
+                            topLeft = Offset(d * 0.12f, d * 0.07f),
+                            size = Size(d * 0.76f, d * 0.44f),
+                            style = Stroke(width = 2.0.dp.toPx())
+                        )
+                    }
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = "Play/Pause",
-                        tint = Color(0xFF14110D),
+                        tint = if (isPlaying) RtfAmber else Color.White,
                         modifier = Modifier.size(38.dp)
                     )
                 }
