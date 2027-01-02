@@ -237,6 +237,11 @@ class AuraAudioEngine(
             settings.boxCutEnabled ||
             settings.dynamicBassPercent > 0 ||
             settings.safeHearingDb != 0 ||
+            settings.crossfeedEnabled ||
+            settings.detailRestorePercent > 0 ||
+            settings.binauralFocusEnabled ||
+            (settings.btUpscaleMode == com.auradac.player.audio.model.BtUpscaleMode.AUTO && dacManager.dacInfo.value.isBluetoothConnected) ||
+            (settings.btUpscaleMode != com.auradac.player.audio.model.BtUpscaleMode.OFF && settings.btUpscaleMode != com.auradac.player.audio.model.BtUpscaleMode.AUTO) ||
             settings.phaseInvert ||
             settings.swapChannels ||
             settings.monoSum
@@ -460,7 +465,8 @@ class AuraAudioEngine(
                     settings = settings,
                     bypassDsp = bypassDsp,
                     replayGainTrackDb = runningTrack?.replayGainTrackDb,
-                    replayGainAlbumDb = runningTrack?.replayGainAlbumDb
+                    replayGainAlbumDb = runningTrack?.replayGainAlbumDb,
+                    isBluetoothOutput = dacManager.dacInfo.value.isBluetoothConnected
                 )
 
                 writeChunkToTrack(chunk, outSamples, outFrames, bypassDsp, settings.ditherEnabled)
@@ -471,7 +477,7 @@ class AuraAudioEngine(
                 _positionMs.value = posMs
 
                 val now = System.currentTimeMillis()
-                if (now - lastMeterEmitMs >= 50L) {
+                if (now - lastMeterEmitMs >= 20L) {
                     lastMeterEmitMs = now
                     _meters.value = dsp.latestMeters
                     val ur = runCatching { activeTrack?.underrunCount ?: 0 }.getOrDefault(0)
@@ -737,10 +743,16 @@ class AuraAudioEngine(
             dspActive -> OutputRouteMode.DSP_PIPELINE
             else -> OutputRouteMode.SYSTEM_AUDIO
         }
+        val btUpscaleActive = !isBitPerfect && !isDop && when (settings.btUpscaleMode) {
+            com.auradac.player.audio.model.BtUpscaleMode.OFF -> false
+            com.auradac.player.audio.model.BtUpscaleMode.AUTO -> dac.isBluetoothConnected
+            else -> true
+        }
         val processing = when {
             isDop -> "DoP Native Pass-through (No DSP)"
             isBitPerfect -> "Bit-Perfect Bypass (No Resampling / No DSP)"
             dspActive -> buildString {
+                if (btUpscaleActive) append("${settings.btUpscaleMode.badge} • ")
                 if (isUpsampled) append("HI-RES UPSAMPLE • ")
                 append(if (settings.dacFullPowerEnabled) "FULL POWER 64-bit " else "64-bit ")
                 if (settings.deClipperEnabled) append("De-Clip + ")
@@ -748,6 +760,8 @@ class AuraAudioEngine(
                 if (settings.punchModeEnabled) append("Punch + ")
                 if (settings.dynamicBassPercent > 0) append("DynBass + ")
                 if (settings.exciterPercent > 0) append("Exciter + ")
+                if (settings.detailRestorePercent > 0) append("Detail + ")
+                if (settings.binauralFocusEnabled) append("Focus + ")
                 if (settings.spatialMode == com.auradac.player.audio.model.SpatialAudioMode.SURROUND_5_1) append("5.1 + ")
                 if (settings.spatialMode == com.auradac.player.audio.model.SpatialAudioMode.DOLBY_ATMOS) append("Atmos 3D* + ")
                 if (settings.sibilanceGuardEnabled) append("De-Ess + ")
@@ -777,6 +791,9 @@ class AuraAudioEngine(
             isBitPerfectActive = isBitPerfect,
             isDopActive = isDop,
             isUsbDacConnected = dac.connected,
+            isBluetoothConnected = dac.isBluetoothConnected,
+            btUpscaleActive = btUpscaleActive,
+            btUpscaleBadge = if (btUpscaleActive) settings.btUpscaleMode.badge else "",
             isResampled = !track.format.isDsd && track.sampleRateHz > 0 && outRate > 0 && outRate != track.sampleRateHz,
             antiClipActive = settings.softLimiterEnabled && !isBitPerfect && !isDop,
             isoSyncMode = dac.isoSyncMode,

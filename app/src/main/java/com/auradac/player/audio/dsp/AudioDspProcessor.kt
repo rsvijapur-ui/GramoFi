@@ -1,5 +1,6 @@
 package com.auradac.player.audio.dsp
 
+import com.auradac.player.audio.model.BtUpscaleMode
 import com.auradac.player.audio.model.ChannelRouteMode
 import com.auradac.player.audio.model.DigitalFilterMode
 import com.auradac.player.audio.model.DitherMode
@@ -113,6 +114,15 @@ class AudioDspProcessor {
     private val boxCutNotch = Biquad()       // -1.8 dB @ 340 Hz Q=1.8 boxiness cleaner
     private val exciterHp = Biquad()         // 3.8 kHz HPF for harmonic clarity exciter
     private val dynamicBassLp = Biquad()     // 62 Hz LPF for envelope-aware bass lift
+    // GramoFi v2.6.2 TWS & Bluetooth Hi-Res Upscaler Biquads
+    private val btSubSonicHpf = Biquad()     // 34 Hz tiny-driver rattle guard
+    private val btBassBody = Biquad()        // 78 Hz tight punch recovery
+    private val btMudCut = Biquad()          // 280 Hz SBC/AAC boxiness cleaner
+    private val btVocalLift = Biquad()       // 2.8 kHz vocal clarity presence
+    private val btAirHp = Biquad()           // 6.0 kHz SBR harmonic reconstruction HPF
+    private val btSubLp = Biquad()           // 95 Hz missing-fundamental sub-harmonic LPF
+    // GramoFi v2.7.0 USB DAC Sound Refinements
+    private val binauralFocusPeak = Biquad() // Center-only 2.2 kHz imaging & vocal coherency lock
 
     // Zero-GC Haas surround/height reflection ring buffers (supports up to 384 kHz / 32 ms)
     private val spatialBufSize = 16384 // power of 2 for fast bitmask wrap
@@ -145,11 +155,15 @@ class AudioDspProcessor {
     private var roomLpL = 0.0
     private var roomLpR = 0.0
 
-    // Night DRC compressor, dynamic bass & transient micro-dynamics envelopes
+    // Night DRC compressor, dynamic bass, transient & detail-restorer envelopes
     private var drcEnv = 0.0
     private var dynBassEnv = 0.0
     private var trFastEnv = 0.0
     private var trSlowEnv = 0.0
+    private var detailEnv = 0.0
+    // Zero-DC trackers for asymmetric even-harmonic tube/vinyl/sub stages
+    private var tubeDcL = 0.0; private var tubeDcR = 0.0
+    private var vinylDcL = 0.0; private var vinylDcR = 0.0
 
     private var lastSampleRate = 0
     private var lastSettings: DspSettings? = null
@@ -163,6 +177,45 @@ class AudioDspProcessor {
     private var limiterEnv = 1.0
     private var totalClipEvents = 0
     private var totalIspEvents = 0
+
+    // Zero-allocation read-only 1024-point Radix-2 Cooley-Tukey FFT spectrum & beat analyzer
+    // Strictly read-only: NEVER modifies audio samples!
+    private val fftSize = 1024
+    private val fftMask = fftSize - 1
+    private val fftHalf = fftSize / 2
+    private val fftRing = FloatArray(fftSize)
+    private var fftWriteIdx = 0
+    private var fftDecimAcc = 0.0
+    private var fftDecimCount = 0
+    private var fftEffectiveRateHz = 48000.0
+    private val fftRe = DoubleArray(fftSize)
+    private val fftIm = DoubleArray(fftSize)
+    private val fftMag = DoubleArray(fftHalf)
+    private val fftHann = DoubleArray(fftSize) { i ->
+        0.5 * (1.0 - cos(2.0 * PI * i / (fftSize - 1)))
+    }
+    private val fftBitRev = IntArray(fftSize).also { table ->
+        val bits = 10 // 2^10 = 1024
+        for (i in 0 until fftSize) {
+            var x = i
+            var rev = 0
+            repeat(bits) {
+                rev = (rev shl 1) or (x and 1)
+                x = x ushr 1
+            }
+            table[i] = rev
+        }
+    }
+    private val spectrumSmoothed = FloatArray(28)
+    private var prevBassFluxEnergy = 0.0
+    private var avgBassFluxEnergy = 0.02
+    private var beatPulseSmoothed = 0f
+    private val bandEdgesHz = floatArrayOf(
+        26f, 44f, 64f, 88f, 118f, 155f, 200f, 255f,
+        325f, 415f, 525f, 665f, 840f, 1060f, 1340f, 1680f,
+        2120f, 2660f, 3340f, 4200f, 5250f, 6600f, 8250f, 10250f,
+        12500f, 14800f, 17000f, 19200f, 21500f
+    )
 
     @Volatile
     var latestMeters: MeterLevels = MeterLevels()
@@ -392,6 +445,56 @@ class AudioDspProcessor {
             } else {
                 dynamicBassLp.enabled = false
             }
+            // GramoFi v2.6.2 TWS & Bluetooth Hi-Res Upscaler filter bank
+            if (settings.btUpscaleMode != BtUpscaleMode.OFF) {
+                val strength = (settings.btUpscaleStrengthPercent.coerceIn(20, 100) / 100f)
+                val (bassDb, mudDb, vocalDb) = when (settings.btUpscaleMode) {
+                    BtUpscaleMode.BUDGET_TWS -> Triple(2.4f * strength, -2.0f * strength, 1.9f * strength)
+                    BtUpscaleMode.HIRES_AIR -> Triple(1.2f * strength, -1.2f * strength, 1.2f * strength)
+                    BtUpscaleMode.VOCAL_CLEAR -> Triple(1.6f * strength, -2.2f * strength, 2.3f * strength)
+                    BtUpscaleMode.AUTO -> Triple(1.7f * strength, -1.5f * strength, 1.4f * strength)
+                    BtUpscaleMode.OFF -> Triple(0f, 0f, 0f)
+                }
+                btSubSonicHpf.updateCoefficients(
+                    ParametricBand(73, true, EqFilterType.HIGH_PASS, 34f, 0f, 0.707f),
+                    sampleRateHz
+                )
+                btBassBody.updateCoefficients(
+                    ParametricBand(72, true, EqFilterType.PEAK, 78f, bassDb, 1.1f),
+                    sampleRateHz
+                )
+                btMudCut.updateCoefficients(
+                    ParametricBand(71, true, EqFilterType.PEAK, 280f, mudDb, 1.55f),
+                    sampleRateHz
+                )
+                btVocalLift.updateCoefficients(
+                    ParametricBand(70, true, EqFilterType.PEAK, 2800f, vocalDb, 1.25f),
+                    sampleRateHz
+                )
+                btAirHp.updateCoefficients(
+                    ParametricBand(69, true, EqFilterType.HIGH_PASS, 5800f, 0f, 0.707f),
+                    sampleRateHz
+                )
+                btSubLp.updateCoefficients(
+                    ParametricBand(68, true, EqFilterType.LOW_PASS, 95f, 0f, 0.707f),
+                    sampleRateHz
+                )
+            } else {
+                btSubSonicHpf.enabled = false
+                btBassBody.enabled = false
+                btMudCut.enabled = false
+                btVocalLift.enabled = false
+                btAirHp.enabled = false
+                btSubLp.enabled = false
+            }
+            if (settings.binauralFocusEnabled) {
+                binauralFocusPeak.updateCoefficients(
+                    ParametricBand(67, true, EqFilterType.PEAK, 2200f, 1.3f, 1.4f),
+                    sampleRateHz
+                )
+            } else {
+                binauralFocusPeak.enabled = false
+            }
             lastSampleRate = sampleRateHz
             lastSettings = settings
         }
@@ -413,6 +516,13 @@ class AudioDspProcessor {
         boxCutNotch.reset()
         exciterHp.reset()
         dynamicBassLp.reset()
+        btSubSonicHpf.reset()
+        btBassBody.reset()
+        btMudCut.reset()
+        btVocalLift.reset()
+        btAirHp.reset()
+        btSubLp.reset()
+        binauralFocusPeak.reset()
         punchLowBody.reset()
         punchSnap.reset()
         punchSparkle.reset()
@@ -454,6 +564,17 @@ class AudioDspProcessor {
         limiterEnv = 1.0
         totalClipEvents = 0
         totalIspEvents = 0
+        spectrumSmoothed.fill(0f)
+        fftRing.fill(0f)
+        fftWriteIdx = 0
+        fftDecimAcc = 0.0
+        fftDecimCount = 0
+        prevBassFluxEnergy = 0.0
+        avgBassFluxEnergy = 0.02
+        beatPulseSmoothed = 0f
+        detailEnv = 0.0
+        tubeDcL = 0.0; tubeDcR = 0.0
+        vinylDcL = 0.0; vinylDcR = 0.0
     }
 
     fun resetClipCounter() {
@@ -477,7 +598,8 @@ class AudioDspProcessor {
         settings: DspSettings,
         bypassDsp: Boolean,
         replayGainTrackDb: Float?,
-        replayGainAlbumDb: Float?
+        replayGainAlbumDb: Float?,
+        isBluetoothOutput: Boolean = false
     ) {
         if (frames <= 0) return
         val sr = sampleRateHz.coerceAtLeast(8000)
@@ -485,31 +607,43 @@ class AudioDspProcessor {
             configure(settings, sr)
         }
 
+        val btUpscaleActive = !bypassDsp && when (settings.btUpscaleMode) {
+            BtUpscaleMode.OFF -> false
+            BtUpscaleMode.AUTO -> isBluetoothOutput
+            BtUpscaleMode.BUDGET_TWS, BtUpscaleMode.HIRES_AIR, BtUpscaleMode.VOCAL_CLEAR -> true
+        }
+        val btStrength = if (btUpscaleActive) (settings.btUpscaleStrengthPercent.coerceIn(20, 100) / 100.0) else 0.0
+
         val effectivePreampDb = if (bypassDsp) {
             0.0
         } else {
             var db = settings.preampDb.toDouble()
             // Full-chain anti-distortion auto-preamp: keeps 100% volume strictly clean & linear!
             if (settings.autoPreamp) {
-                var peakBoost = if (settings.enabled) estimateMaxBoostDb(settings.bands, sr) else 0.0
-                if (settings.punchModeEnabled) peakBoost += 1.8
-                if (settings.clarityModeEnabled) peakBoost += 0.8
-                if (settings.harmonicAirEnabled) peakBoost += 0.6
-                if (settings.loudnessContourEnabled) peakBoost += 1.8
-                if (settings.vocalFocusEnabled) peakBoost += 1.2
-                if (abs(settings.tiltEqDb) > 0.05f) peakBoost += abs(settings.tiltEqDb) * 0.7
-                if (settings.transientPunchPercent > 0) peakBoost += settings.transientPunchPercent * 0.015
-                if (settings.bassHarmonicsPercent > 0) peakBoost += settings.bassHarmonicsPercent * 0.012
-                if (settings.midGainDb > 0f) peakBoost += settings.midGainDb.toDouble()
-                if (settings.sideGainDb > 0f) peakBoost += settings.sideGainDb.toDouble()
-                if (settings.roomAmbienceMode != RoomAmbienceMode.OFF) peakBoost += 1.0
-                if (settings.exciterPercent > 0) peakBoost += settings.exciterPercent * 0.012
-                if (settings.dynamicBassPercent > 0) peakBoost += settings.dynamicBassPercent * 0.022
-                if (settings.gainStageMode.gainDb > 0f) peakBoost += settings.gainStageMode.gainDb.toDouble()
-                if (settings.spatialMode == SpatialAudioMode.SURROUND_5_1) peakBoost += 1.8
-                if (settings.spatialMode == SpatialAudioMode.DOLBY_ATMOS) peakBoost += 2.4
+                val eqBoost = if (settings.enabled) estimateMaxBoostDb(settings.bands, sr) else 0.0
+                var colorSq = 0.0
+                if (settings.punchModeEnabled) colorSq += 1.8 * 1.8
+                if (settings.clarityModeEnabled) colorSq += 0.9 * 0.9
+                if (settings.harmonicAirEnabled) colorSq += 0.7 * 0.7
+                if (settings.loudnessContourEnabled) colorSq += 1.8 * 1.8
+                if (settings.vocalFocusEnabled) colorSq += 1.3 * 1.3
+                if (abs(settings.tiltEqDb) > 0.05f) { val t = abs(settings.tiltEqDb) * 0.7; colorSq += t * t }
+                if (settings.transientPunchPercent > 0) { val t = settings.transientPunchPercent * 0.015; colorSq += t * t }
+                if (settings.bassHarmonicsPercent > 0) { val t = settings.bassHarmonicsPercent * 0.012; colorSq += t * t }
+                if (settings.midGainDb > 0f) { val t = settings.midGainDb.toDouble(); colorSq += t * t }
+                if (settings.sideGainDb > 0f) { val t = settings.sideGainDb.toDouble(); colorSq += t * t }
+                if (settings.roomAmbienceMode != RoomAmbienceMode.OFF) colorSq += 1.0 * 1.0
+                if (settings.exciterPercent > 0) { val t = settings.exciterPercent * 0.012; colorSq += t * t }
+                if (settings.dynamicBassPercent > 0) { val t = settings.dynamicBassPercent * 0.020; colorSq += t * t }
+                if (settings.detailRestorePercent > 0) { val t = settings.detailRestorePercent * 0.014; colorSq += t * t }
+                if (settings.binauralFocusEnabled) colorSq += 1.1 * 1.1
+                if (btUpscaleActive) { val t = 2.2 * btStrength; colorSq += t * t }
+                if (settings.spatialMode == SpatialAudioMode.SURROUND_5_1) colorSq += 1.8 * 1.8
+                if (settings.spatialMode == SpatialAudioMode.DOLBY_ATMOS) colorSq += 2.3 * 2.3
+                val colorBoost = sqrt(colorSq).coerceAtMost(6.5)
+                val peakBoost = eqBoost + colorBoost
                 if (peakBoost > 0.1) {
-                    db = minOf(db, -(peakBoost + 0.6))
+                    db = minOf(db, -(peakBoost + 0.5))
                 }
             }
             db += settings.gainStageMode.gainDb.toDouble()
@@ -555,10 +689,13 @@ class AudioDspProcessor {
         val sideTrimLin = if (!bypassDsp && abs(settings.sideGainDb) > 0.05f) 10.0.pow(settings.sideGainDb.coerceIn(-3f, 3f) / 20.0) else 1.0
         val applyMs = !bypassDsp && !isMonoRoute && (abs(widthFactor - 1.0) > 0.01 || settings.bassMonoAnchorEnabled || abs(midTrimLin - 1.0) > 0.005 || abs(sideTrimLin - 1.0) > 0.005)
 
-        val useCrossfeed = !bypassDsp && settings.enabled && settings.crossfeedEnabled && settings.crossfeedStrength > 0.01f
+        val useCrossfeed = !bypassDsp && settings.crossfeedEnabled && settings.crossfeedStrength > 0.01f
         val cfLevel = (settings.crossfeedStrength * 0.42).coerceIn(0.0, 0.45)
         val cfAlpha = (1.0 - exp(-2.0 * PI * 700.0 / sr)).coerceIn(0.01, 0.99)
         val dcR = 1.0 - (2.0 * PI * 5.0 / sr).coerceIn(0.0001, 0.02)
+        val detailAmt = if (!bypassDsp) (settings.detailRestorePercent.coerceIn(0, 100) / 100.0) * 0.30 else 0.0
+        val detailAlpha = (1.0 - exp(-1.0 / (0.018 * sr))).coerceIn(0.0003, 0.25)
+        val harmDcAlpha = (1.0 - exp(-2.0 * PI * 14.0 / sr)).coerceIn(0.0001, 0.02)
         val gainSmoothAlpha = (1.0 - exp(-2.0 * PI * 60.0 / sr)).coerceIn(0.002, 0.25)
 
         val spatialMode = if (bypassDsp || isMonoRoute) SpatialAudioMode.OFF else settings.spatialMode
@@ -617,7 +754,7 @@ class AudioDspProcessor {
 
         val useLimiter = !bypassDsp && settings.softLimiterEnabled
         val useTruePeak = useLimiter && settings.truePeakLimiterEnabled
-        val ceiling = 0.841 // -1.5 dBFS ceiling: clean analog DAC headroom even at 100% system volume!
+        val ceiling = if (btUpscaleActive) 0.750 else 0.841 // -2.5 dBFS BT encoder guard / -1.5 dBFS DAC headroom
         val limiterAttack = exp(-1.0 / (0.00012 * sr))
         val limiterRelease = exp(-1.0 / (0.055 * sr))
 
@@ -768,6 +905,54 @@ class AudioDspProcessor {
                     r += (tanh(hiR * 2.2) - hiR * 0.45) * exciterAmt
                 }
 
+                // GramoFi v2.6.2 TWS & Bluetooth Hi-Res Upscaler (rescues cheap TWS & SBC/AAC codecs!)
+                if (btUpscaleActive) {
+                    if (btSubSonicHpf.enabled) {
+                        l = btSubSonicHpf.processLeft(l); r = btSubSonicHpf.processRight(r)
+                    }
+                    if (btMudCut.enabled) {
+                        l = btMudCut.processLeft(l); r = btMudCut.processRight(r)
+                    }
+                    if (btBassBody.enabled) {
+                        l = btBassBody.processLeft(l); r = btBassBody.processRight(r)
+                    }
+                    if (btVocalLift.enabled) {
+                        l = btVocalLift.processLeft(l); r = btVocalLift.processRight(r)
+                    }
+                    if (btSubLp.enabled) {
+                        val subL = btSubLp.processLeft(l)
+                        val subR = btSubLp.processRight(r)
+                        val subAmt = (if (settings.btUpscaleMode == BtUpscaleMode.BUDGET_TWS) 0.18 else 0.10) * btStrength
+                        l += (subL * abs(subL)) * subAmt
+                        r += (subR * abs(subR)) * subAmt
+                    }
+                    if (btAirHp.enabled) {
+                        // SBR-style harmonic treble reconstruction replaces frequencies chopped by SBC/AAC
+                        val airL = btAirHp.processLeft(l)
+                        val airR = btAirHp.processRight(r)
+                        val airAmt = when (settings.btUpscaleMode) {
+                            BtUpscaleMode.HIRES_AIR -> 0.24
+                            BtUpscaleMode.BUDGET_TWS -> 0.20
+                            BtUpscaleMode.VOCAL_CLEAR -> 0.12
+                            else -> 0.16
+                        } * btStrength
+                        l += (tanh(airL * 2.6) - airL * 0.55) * airAmt
+                        r += (tanh(airR * 2.6) - airR * 0.55) * airAmt
+                    }
+                    if (!isMonoRoute) {
+                        // Subtle M/S stage opener (bass stays centered via bassMonoAnchor / sub harmonic path)
+                        val stageGain = when (settings.btUpscaleMode) {
+                            BtUpscaleMode.HIRES_AIR -> 1.18
+                            BtUpscaleMode.BUDGET_TWS -> 1.14
+                            else -> 1.09
+                        }
+                        val midBt = (l + r) * 0.5
+                        val sideBt = (l - r) * 0.5 * (1.0 + (stageGain - 1.0) * btStrength)
+                        l = midBt + sideBt
+                        r = midBt - sideBt
+                    }
+                }
+
                 if (digitalFilterBiquad.enabled) {
                     l = digitalFilterBiquad.processLeft(l); r = digitalFilterBiquad.processRight(r)
                 }
@@ -777,13 +962,40 @@ class AudioDspProcessor {
 
                 if (tubeAmt > 0.005) {
                     val drive = 1.0 + tubeAmt * 1.4
-                    l = (l * (1.0 - tubeAmt * 0.35)) + (tanh(l * drive) / drive) * (tubeAmt * 0.35) + (l * l * 0.045 * tubeAmt)
-                    r = (r * (1.0 - tubeAmt * 0.35)) + (tanh(r * drive) / drive) * (tubeAmt * 0.35) + (r * r * 0.045 * tubeAmt)
+                    val evenL = l * l * 0.055 * tubeAmt
+                    val evenR = r * r * 0.055 * tubeAmt
+                    tubeDcL += harmDcAlpha * (evenL - tubeDcL)
+                    tubeDcR += harmDcAlpha * (evenR - tubeDcR)
+                    l = (l * (1.0 - tubeAmt * 0.35)) + (tanh(l * drive) / drive) * (tubeAmt * 0.35) + (evenL - tubeDcL)
+                    r = (r * (1.0 - tubeAmt * 0.35)) + (tanh(r * drive) / drive) * (tubeAmt * 0.35) + (evenR - tubeDcR)
                 }
                 if (vinylWarm) {
-                    // Subtle analog turntable/tape console 2nd+3rd soft harmonic bloom
-                    l = (l * 0.88) + (tanh(l * 1.32) / 1.32) * 0.12 + (l * l * 0.018)
-                    r = (r * 0.88) + (tanh(r * 1.32) / 1.32) * 0.12 + (r * r * 0.018)
+                    // Subtle analog turntable/tape console 2nd+3rd soft harmonic bloom (zero DC bias!)
+                    val vEvenL = l * l * 0.022
+                    val vEvenR = r * r * 0.022
+                    vinylDcL += harmDcAlpha * (vEvenL - vinylDcL)
+                    vinylDcR += harmDcAlpha * (vEvenR - vinylDcR)
+                    l = (l * 0.88) + (tanh(l * 1.32) / 1.32) * 0.12 + (vEvenL - vinylDcL)
+                    r = (r * 0.88) + (tanh(r * 1.32) / 1.32) * 0.12 + (vEvenR - vinylDcR)
+                }
+
+                // GramoFi v2.7.0 Binaural Center Focus (mid-channel vocal/image coherency lock)
+                if (binauralFocusPeak.enabled && !isMonoRoute) {
+                    val midBf = (l + r) * 0.5
+                    val sideBf = (l - r) * 0.5
+                    val focusedMid = binauralFocusPeak.processLeft(midBf)
+                    l = focusedMid + sideBf
+                    r = focusedMid - sideBf
+                }
+
+                // GramoFi v2.7.0 Micro-Detail Restorer (gentle upward micro-dynamic expander)
+                if (detailAmt > 0.002) {
+                    val dPeak = max(abs(l), abs(r))
+                    detailEnv += detailAlpha * (dPeak - detailEnv)
+                    if (detailEnv in 0.004..0.28) {
+                        val lift = 1.0 + ((0.28 - detailEnv) / 0.28) * detailAmt
+                        l *= lift; r *= lift
+                    }
                 }
 
                 if (trAmt > 0.002) {
@@ -943,6 +1155,8 @@ class AudioDspProcessor {
         val maxPk = max(peakL, peakR)
         val crestDb = if (avgRms > 1e-5 && maxPk > avgRms) (20.0 * log10(maxPk / avgRms)).toFloat().coerceIn(0f, 30f) else 0f
 
+        val liveSpectrum = computeFftSpectrum28(samples, frames, sr)
+
         latestMeters = MeterLevels(
             rmsLeftDb = toDb(rmsL),
             rmsRightDb = toDb(rmsR),
@@ -955,8 +1169,159 @@ class AudioDspProcessor {
             limiterGainReductionDb = grDb,
             phaseCorrelation = corr,
             crestFactorDb = crestDb,
-            spectrum = emptyList()
+            beatPulse = beatPulseSmoothed,
+            spectrum = liveSpectrum
         )
+    }
+
+    /**
+     * True zero-allocation read-only 1024-point Radix-2 Cooley-Tukey FFT analyzer.
+     * - Boxcar anti-alias decimation for >52 kHz Hi-Res sources keeps ~47 Hz bass accuracy.
+     * - Pure per-frequency log-band mapping (NO fake RMS bass bleed into mid/treble tracks!).
+     * - Real low-band spectral flux beat onset detector drives beatPulse.
+     */
+    private fun computeFftSpectrum28(
+        samples: FloatArray,
+        frames: Int,
+        sampleRateHz: Int
+    ): List<Float> {
+        val sr = sampleRateHz.coerceAtLeast(8000)
+        val ds = if (sr > 52000) (sr / 48000).coerceIn(2, 8) else 1
+        fftEffectiveRateHz = sr.toDouble() / ds
+
+        var idx = 0
+        var f = 0
+        while (f < frames && idx + 1 < samples.size) {
+            val mono = (samples[idx] + samples[idx + 1]) * 0.5
+            if (ds == 1) {
+                fftRing[fftWriteIdx] = mono.toFloat()
+                fftWriteIdx = (fftWriteIdx + 1) and fftMask
+            } else {
+                fftDecimAcc += mono
+                fftDecimCount++
+                if (fftDecimCount >= ds) {
+                    fftRing[fftWriteIdx] = (fftDecimAcc / ds).toFloat()
+                    fftWriteIdx = (fftWriteIdx + 1) and fftMask
+                    fftDecimAcc = 0.0
+                    fftDecimCount = 0
+                }
+            }
+            idx += 2
+            f++
+        }
+
+        // Load windowed ring buffer in chronological order with bit-reversal permutation
+        for (i in 0 until fftSize) {
+            val ringIdx = (fftWriteIdx + i) and fftMask
+            val j = fftBitRev[i]
+            fftRe[j] = fftRing[ringIdx].toDouble() * fftHann[i]
+            fftIm[j] = 0.0
+        }
+
+        // Iterative in-place Cooley-Tukey Radix-2 FFT (zero allocations!)
+        var halfLen = 1
+        while (halfLen < fftSize) {
+            val stepLen = halfLen shl 1
+            val angleStep = -PI / halfLen
+            val wStepRe = cos(angleStep)
+            val wStepIm = sin(angleStep)
+            var start = 0
+            while (start < fftSize) {
+                var wRe = 1.0
+                var wIm = 0.0
+                for (k in 0 until halfLen) {
+                    val evenIdx = start + k
+                    val oddIdx = evenIdx + halfLen
+                    val oddRe = fftRe[oddIdx]
+                    val oddIm = fftIm[oddIdx]
+                    val tRe = wRe * oddRe - wIm * oddIm
+                    val tIm = wRe * oddIm + wIm * oddRe
+                    fftRe[oddIdx] = fftRe[evenIdx] - tRe
+                    fftIm[oddIdx] = fftIm[evenIdx] - tIm
+                    fftRe[evenIdx] += tRe
+                    fftIm[evenIdx] += tIm
+                    val nextWRe = wRe * wStepRe - wIm * wStepIm
+                    wIm = wRe * wStepIm + wIm * wStepRe
+                    wRe = nextWRe
+                }
+                start += stepLen
+            }
+            halfLen = stepLen
+        }
+
+        // Compensate Hann window coherent gain (~0.5) for calibrated magnitude
+        val norm = 4.0 / fftSize
+        for (k in 0 until fftHalf) {
+            val re = fftRe[k]
+            val im = fftIm[k]
+            fftMag[k] = sqrt(re * re + im * im) * norm
+        }
+
+        val binHz = fftEffectiveRateHz / fftSize
+        var bassEnergyNow = 0.0
+        val out = ArrayList<Float>(28)
+        for (b in 0 until 28) {
+            val loHz = bandEdgesHz[b].toDouble()
+            val hiHz = bandEdgesHz[b + 1].toDouble()
+            val rawLo = (loHz / binHz).toInt().coerceIn(1, fftHalf - 1)
+            val rawHi = (hiHz / binHz).toInt().coerceIn(rawLo, fftHalf - 1)
+            val loBin = rawLo
+            val hiBin = max(rawLo, rawHi)
+
+            var peakMag = 0.0
+            var energySum = 0.0
+            var binCount = 0
+            for (k in loBin..hiBin) {
+                val m = fftMag[k]
+                if (m > peakMag) peakMag = m
+                energySum += m * m
+                binCount++
+            }
+            val rmsMag = if (binCount > 0) sqrt(energySum / binCount) else 0.0
+            // Blend peak + RMS so narrow tones & wide drums both track faithfully
+            val combinedMag = peakMag * 0.72 + rmsMag * 0.28
+            // Gentle perceptual tilt (+0.16 dB/band) so hi-hats & jhenkar stay lively
+            val tilt = 1.0 + b * 0.065
+            val scaledMag = combinedMag * tilt
+            if (b in 0..4) bassEnergyNow += scaledMag
+
+            // Calibrated 52 dB dynamic window (-52 dBFS -> 0.0, 0 dBFS -> 1.0)
+            val dbNorm = if (scaledMag > 0.002) {
+                ((20.0 * log10(scaledMag) + 52.0) / 52.0).toFloat().coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val prev = spectrumSmoothed[b]
+            // Razor-sharp attack on true frequency hits, silky 120 Hz decay release
+            val next = if (dbNorm > prev) {
+                prev + (dbNorm - prev) * 0.80f
+            } else {
+                prev * 0.76f + dbNorm * 0.24f
+            }
+            val clamped = if (next.isFinite()) next.coerceIn(0f, 1f) else 0f
+            spectrumSmoothed[b] = clamped
+            out.add(clamped)
+        }
+
+        // True spectral flux beat onset detector on 26..155 Hz kick & tabla bayan range
+        val avgBass = bassEnergyNow / 5.0
+        val posFlux = (avgBass - prevBassFluxEnergy).coerceAtLeast(0.0)
+        prevBassFluxEnergy = avgBass
+        avgBassFluxEnergy = avgBassFluxEnergy * 0.94 + avgBass * 0.06
+        val thresh = max(0.025, avgBassFluxEnergy * 0.30)
+        val instantBeat = if (posFlux > thresh) {
+            ((posFlux / (avgBassFluxEnergy + 0.08)) * 1.45).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        beatPulseSmoothed = if (instantBeat > beatPulseSmoothed) {
+            beatPulseSmoothed + (instantBeat - beatPulseSmoothed) * 0.85f
+        } else {
+            beatPulseSmoothed * 0.78f
+        }
+        if (!beatPulseSmoothed.isFinite()) beatPulseSmoothed = 0f
+
+        return out
     }
 
     fun softLimitSample(x: Double, ceiling: Double = 0.841): Double {

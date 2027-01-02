@@ -44,10 +44,19 @@ class SettingsRepository(private val context: Context) {
         val PLAYBACK_STATE = stringPreferencesKey("playback_state_json")
         val DAC_PROFILES = stringPreferencesKey("dac_profiles_json")
         val SCAN_FILTER_VERSION = intPreferencesKey("scan_filter_version")
+        val DARK_SWIPE_DISCLAIMER_SEEN = androidx.datastore.preferences.core.booleanPreferencesKey("dark_swipe_disclaimer_seen")
     }
 
     companion object {
         const val CURRENT_SCAN_FILTER_VERSION = 4
+    }
+
+    val darkSwipeDisclaimerSeenFlow: Flow<Boolean> = context.auraDataStore.data.map { prefs ->
+        prefs[Keys.DARK_SWIPE_DISCLAIMER_SEEN] ?: false
+    }
+
+    suspend fun markDarkSwipeDisclaimerSeen() {
+        context.auraDataStore.edit { it[Keys.DARK_SWIPE_DISCLAIMER_SEEN] = true }
     }
 
     val dspSettingsFlow: Flow<DspSettings> = context.auraDataStore.data.map { prefs ->
@@ -240,6 +249,11 @@ class SettingsRepository(private val context: Context) {
         put("glassClarityPercent", s.glassClarityPercent)
         put("liquidRefractionEnabled", s.liquidRefractionEnabled)
         put("glassTintTheme", s.glassTintTheme)
+        put("displayGlassMode", s.displayGlassMode)
+        put("btUpscaleMode", s.btUpscaleMode.name)
+        put("btUpscaleStrengthPercent", s.btUpscaleStrengthPercent)
+        put("detailRestorePercent", s.detailRestorePercent)
+        put("binauralFocusEnabled", s.binauralFocusEnabled)
         put("replayGainMode", s.replayGainMode.name)
         put("replayGainPreampDb", s.replayGainPreampDb.toDouble())
         put("crossfadeSeconds", s.crossfadeSeconds.toDouble())
@@ -338,6 +352,13 @@ class SettingsRepository(private val context: Context) {
             glassClarityPercent = o.optInt("glassClarityPercent", 45).coerceIn(10, 100),
             liquidRefractionEnabled = o.optBoolean("liquidRefractionEnabled", true),
             glassTintTheme = o.optInt("glassTintTheme", 0).coerceIn(0, 3),
+            displayGlassMode = o.optInt("displayGlassMode", 0).coerceIn(0, 2),
+            btUpscaleMode = runCatching {
+                com.auradac.player.audio.model.BtUpscaleMode.valueOf(o.optString("btUpscaleMode", "AUTO"))
+            }.getOrDefault(com.auradac.player.audio.model.BtUpscaleMode.AUTO),
+            btUpscaleStrengthPercent = o.optInt("btUpscaleStrengthPercent", 80).coerceIn(20, 100),
+            detailRestorePercent = o.optInt("detailRestorePercent", 0).coerceIn(0, 100),
+            binauralFocusEnabled = o.optBoolean("binauralFocusEnabled", false),
             replayGainMode = runCatching { ReplayGainMode.valueOf(o.optString("replayGainMode", "OFF")) }
                 .getOrDefault(ReplayGainMode.OFF),
             replayGainPreampDb = o.optDouble("replayGainPreampDb", 0.0).toFloat(),

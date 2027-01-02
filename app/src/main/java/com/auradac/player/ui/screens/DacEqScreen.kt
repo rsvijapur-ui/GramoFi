@@ -574,6 +574,49 @@ private fun DacOutputTab(
                         )
                     }
                 }
+
+                // Display Glass Mode: Adaptive Blur / Dark Blur / AMOLED True-Black Glass
+                Text("DISPLAY & AMOLED GLASS MODE", style = MaterialTheme.typography.labelMedium, color = AuraColors.TextMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        0 to "Adaptive",
+                        1 to "Dark Blur",
+                        2 to "AMOLED"
+                    ).forEach { (mode, label) ->
+                        val selected = dspSettings.displayGlassMode == mode
+                        val modeTint = when (mode) {
+                            2 -> AuraColors.Cyan
+                            1 -> Color(0xFFB594FF)
+                            else -> AuraColors.Gold
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onUpdateDsp { it.copy(displayGlassMode = mode) } },
+                            label = {
+                                Text(
+                                    label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = modeTint.copy(alpha = 0.28f),
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Text(
+                    when (dspSettings.displayGlassMode) {
+                        2 -> "Pure #000000 AMOLED true-black background with subtle adaptive album glow & liquid glass touch."
+                        1 -> "Deep cinema dark glass blended softly over blurred album artwork."
+                        else -> "Luminous adaptive blurred album artwork matching every track."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AuraColors.TextMuted
+                )
             }
         }
 
@@ -1307,6 +1350,106 @@ private fun DacOutputTab(
             }
         }
 
+        // ═══ TWS & BLUETOOTH HI-RES UPSCALER (GramoFi v2.6.2) ═══
+        val btActiveNow = dspSettings.btUpscaleMode != com.auradac.player.audio.model.BtUpscaleMode.OFF &&
+            (dspSettings.btUpscaleMode != com.auradac.player.audio.model.BtUpscaleMode.AUTO || dacInfo.isBluetoothConnected)
+        RtfAccordionCard(
+            title = "TWS & BLUETOOTH HI-RES UPSCALER",
+            subtitle = if (dacInfo.isBluetoothConnected) {
+                "Connected: ${dacInfo.connectedBtName.ifBlank { "Bluetooth" }} • ${dspSettings.btUpscaleMode.label}"
+            } else {
+                "Budget TWS rescue • SBR treble recovery • Anti-clip BT headroom"
+            },
+            activeCount = if (btActiveNow) 1 else 0,
+            accent = if (dacInfo.isBluetoothConnected) AuraColors.Cyan else AuraColors.Gold,
+            initiallyExpanded = true
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        if (dacInfo.isBluetoothConnected) "Bluetooth / TWS Active" else "Ready for Any TWS / BT Device",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        dspSettings.btUpscaleMode.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AuraColors.TextSecondary
+                    )
+                }
+                SpecBadge(
+                    text = when {
+                        dacInfo.isBluetoothConnected && btActiveNow -> dspSettings.btUpscaleMode.badge
+                        dacInfo.isBluetoothConnected -> "BT LIVE"
+                        btActiveNow -> "FORCED"
+                        else -> "AUTO"
+                    },
+                    accent = if (dacInfo.isBluetoothConnected || btActiveNow) AuraColors.Cyan else AuraColors.Gold,
+                    background = if (dacInfo.isBluetoothConnected || btActiveNow) AuraColors.CyanDim else AuraColors.GoldDim
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                com.auradac.player.audio.model.BtUpscaleMode.entries.forEach { mode ->
+                    val sel = dspSettings.btUpscaleMode == mode
+                    FilterChip(
+                        selected = sel,
+                        onClick = {
+                            onUpdateDsp {
+                                it.copy(
+                                    btUpscaleMode = mode,
+                                    bitPerfectMode = if (mode != com.auradac.player.audio.model.BtUpscaleMode.OFF && mode != com.auradac.player.audio.model.BtUpscaleMode.AUTO) false else it.bitPerfectMode
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        leadingIcon = if (sel) {{ Icon(Icons.Rounded.Check, null, tint = AuraColors.Cyan, modifier = Modifier.size(14.dp)) }} else null,
+                        label = { Text(mode.label, fontSize = 11.5.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AuraColors.CyanDim,
+                            selectedLabelColor = AuraColors.Cyan
+                        )
+                    )
+                }
+            }
+            if (dspSettings.btUpscaleMode != com.auradac.player.audio.model.BtUpscaleMode.OFF) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Upscale Intensity",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                    Text(
+                        "${dspSettings.btUpscaleStrengthPercent}%",
+                        style = MonoStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AuraColors.Cyan)
+                    )
+                }
+                Slider(
+                    value = dspSettings.btUpscaleStrengthPercent.toFloat(),
+                    onValueChange = { v -> onUpdateDsp { it.copy(btUpscaleStrengthPercent = v.toInt().coerceIn(20, 100)) } },
+                    valueRange = 20f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = AuraColors.Cyan,
+                        activeTrackColor = AuraColors.Cyan
+                    )
+                )
+            }
+            Text(
+                "Adds -2.5 dBFS BT encoder guard + 34 Hz rattle protection + SBC/AAC de-mud + SBR harmonic air so even budget TWS sound clean & crisp at full volume.",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                color = AuraColors.TextMuted
+            )
+        }
+
         // ═══ PRO USB DAC SUITE 0: HI-RES UPSAMPLER & RESTORATION (GramoFi v2.4.0) ═══
         val upsampleCount = listOf(
             dspSettings.hiResUpsampleEnabled,
@@ -1323,7 +1466,7 @@ private fun DacOutputTab(
             subtitle = "44.1→88.2/96/192k • De-Clip • Exciter • DynBass • Haas • Safe Cap",
             activeCount = upsampleCount,
             accent = AuraColors.Cyan,
-            initiallyExpanded = true
+            initiallyExpanded = false
         ) {
             SettingSwitchRow(
                 title = "Hi-Res Upsample Engine",
@@ -1435,6 +1578,86 @@ private fun DacOutputTab(
                 onCheckedChange = { v -> onUpdateDsp { it.copy(usbHighPriorityEnabled = v) } },
                 accent = AuraColors.Emerald
             )
+            HorizontalDivider(color = AuraColors.Border)
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Micro-Detail Transient Restorer", style = MaterialTheme.typography.bodyMedium)
+                    Text("${dspSettings.detailRestorePercent}%", style = MonoStyle.copy(fontSize = 11.5.sp, color = AuraColors.Gold))
+                }
+                Text(
+                    "Gently brings back quiet pluck, tabla & room-decay nuances crushed by loud mastering.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AuraColors.TextMuted
+                )
+                Slider(
+                    value = dspSettings.detailRestorePercent.toFloat(),
+                    onValueChange = { v -> onUpdateDsp { it.copy(detailRestorePercent = v.toInt().coerceIn(0, 100), bitPerfectMode = if (v > 0f) false else it.bitPerfectMode) } },
+                    valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(thumbColor = AuraColors.Gold, activeTrackColor = AuraColors.Gold)
+                )
+            }
+            HorizontalDivider(color = AuraColors.Border)
+            SettingSwitchRow(
+                title = "Binaural Center Focus (USB DAC)",
+                subtitle = "Locks center vocal & instrument image (+1.3 dB @ 2.2 kHz mid-only, zero side harshness).",
+                checked = dspSettings.binauralFocusEnabled,
+                onCheckedChange = { v -> onUpdateDsp { it.copy(binauralFocusEnabled = v, bitPerfectMode = if (v) false else it.bitPerfectMode) } },
+                accent = AuraColors.Cyan
+            )
+            val usbRefActive = dspSettings.hiResUpsampleEnabled && dspSettings.truePeakLimiterEnabled &&
+                dspSettings.dcBlockerEnabled && dspSettings.lowJitterPllEnabled &&
+                dspSettings.detailRestorePercent >= 20 && dspSettings.binauralFocusEnabled
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        onUpdateDsp {
+                            it.copy(
+                                bitPerfectMode = false,
+                                hiResUpsampleEnabled = true,
+                                deClipperEnabled = true,
+                                subBassGuardEnabled = true,
+                                dcBlockerEnabled = true,
+                                softLimiterEnabled = true,
+                                truePeakLimiterEnabled = true,
+                                lowJitterPllEnabled = true,
+                                usbHighPriorityEnabled = true,
+                                detailRestorePercent = 25,
+                                binauralFocusEnabled = true,
+                                bassMonoAnchorEnabled = true
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (usbRefActive) AuraColors.Emerald else AuraColors.Cyan,
+                        contentColor = Color(0xFF061316)
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        if (usbRefActive) "USB Reference Master ✓" else "Apply USB Reference Master",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (usbRefActive) {
+                    OutlinedButton(
+                        onClick = {
+                            onUpdateDsp {
+                                it.copy(
+                                    detailRestorePercent = 0,
+                                    binauralFocusEnabled = false
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, AuraColors.Rose.copy(alpha = 0.72f))
+                    ) {
+                        Text("Off", fontSize = 11.sp, color = AuraColors.Rose, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
 
         // ═══ PRO USB DAC SUITE A: ANALOG & MUSICALITY ENGINE ═══
@@ -1738,7 +1961,7 @@ private fun DacOutputTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("GramoFi v2.5.0", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("GramoFi v2.7.0", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                         Text(
                             "Created by ByRaghu Sound",
                             style = MonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AuraColors.Gold)
@@ -1810,7 +2033,7 @@ private fun DacOutputTab(
                         style = MaterialTheme.typography.titleLarge.copy(color = AuraColors.Gold, fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        "GramoFi v2.5.0 • Liquid Glass Edition & 42+ Pro USB DAC Suite",
+                        "GramoFi v2.7.0 • Glass & Retro Decks, AMOLED Glass & Pro USB DAC",
                         style = MaterialTheme.typography.bodySmall,
                         color = AuraColors.TextSecondary
                     )
@@ -2216,7 +2439,7 @@ private fun ParametricEqTab(
                 SliderLabel("Manual Preamp", String.format("%+.1f dB", dspSettings.preampDb))
                 Slider(
                     value = dspSettings.preampDb,
-                    onValueChange = { p -> onUpdateDsp { it.copy(preampDb = p) } },
+                    onValueChange = { p -> onUpdateDsp { it.copy(preampDb = p, bitPerfectMode = if (kotlin.math.abs(p) > 0.05f) false else it.bitPerfectMode) } },
                     valueRange = -12f..6f,
                     colors = SliderDefaults.colors(thumbColor = AuraColors.Gold, activeTrackColor = AuraColors.Gold)
                 )
@@ -2230,23 +2453,23 @@ private fun ParametricEqTab(
                 )
                 Slider(
                     value = dspSettings.balance,
-                    onValueChange = { b -> onUpdateDsp { it.copy(balance = b) } },
+                    onValueChange = { b -> onUpdateDsp { it.copy(balance = b, bitPerfectMode = if (kotlin.math.abs(b) > 0.02f) false else it.bitPerfectMode) } },
                     valueRange = -1f..1f,
                     colors = SliderDefaults.colors(thumbColor = AuraColors.Cyan, activeTrackColor = AuraColors.Cyan)
                 )
                 HorizontalDivider(color = AuraColors.Border)
                 SettingSwitchRow(
                     title = "Headphone Crossfeed",
-                    subtitle = "Subtle acoustic stereo blending for natural speaker-like imaging on IEMs.",
+                    subtitle = "Natural speaker-like stereo blending — works independently even with EQ off.",
                     checked = dspSettings.crossfeedEnabled,
-                    onCheckedChange = { c -> onUpdateDsp { it.copy(crossfeedEnabled = c) } },
+                    onCheckedChange = { c -> onUpdateDsp { it.copy(crossfeedEnabled = c, bitPerfectMode = if (c) false else it.bitPerfectMode) } },
                     accent = AuraColors.Cyan
                 )
                 if (dspSettings.crossfeedEnabled) {
                     SliderLabel("Crossfeed Strength", "${(dspSettings.crossfeedStrength * 100).toInt()}%")
                     Slider(
                         value = dspSettings.crossfeedStrength,
-                        onValueChange = { v -> onUpdateDsp { it.copy(crossfeedStrength = v) } },
+                        onValueChange = { v -> onUpdateDsp { it.copy(crossfeedStrength = v, bitPerfectMode = false) } },
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(thumbColor = AuraColors.Cyan, activeTrackColor = AuraColors.Cyan)
                     )

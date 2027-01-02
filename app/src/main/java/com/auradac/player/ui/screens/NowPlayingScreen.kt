@@ -136,14 +136,28 @@ private val RtfAmber = Color(0xFFF2C977)
 private val RtfAmberDim = Color(0xFF3A2B15).copy(alpha = 0.68f)
 private val RtfBrushed = Color(0xFFC5CDD8)
 
-enum class DeckStyle(val shortLabel: String, val fullLabel: String, val hintName: String) {
+enum class DeckStyle(
+    val shortLabel: String,
+    val fullLabel: String,
+    val hintName: String
+) {
+    // Classic Glass & Retro (5)
     TAPE("TAPE", "Retro Cassette Tape", "Tape"),
     DISC("DISC", "Vinyl / CD Disc", "Disc"),
     GLASS("GLASS", "Liquid Glass Poster", "Poster"),
     PRISM("PRISM", "Prism Liquid Glass", "Prism"),
-    ORB("ORB", "Liquid Glass Orb", "Orb");
+    ORB("ORB", "Liquid Glass Orb", "Orb"),
+
+    // New Glass & Retro Flagships (6)
+    HIFI("HI-FI", "Glass Hi-Fi Deck", "Hi-Fi"),
+    TURNTABLE("ACRYL", "Clear Acrylic Platter", "Platter"),
+    JEWEL("JEWEL", "Glass Jewel CD Case", "Jewel"),
+    TUBE("TUBE", "Amber Glass Tube Amp", "Tube"),
+    POLAROID("FRAME", "Retro Frosted Frame", "Frame"),
+    WALKMAN("DOOR", "Liquid Walkman Door", "Door");
 
     fun next(): DeckStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): DeckStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -188,7 +202,7 @@ fun NowPlayingScreen(
             "REEL" -> DeckStyle.PRISM
             "METER" -> DeckStyle.ORB
             null -> if (prefs.getBoolean("deck_cassette_mode", true)) DeckStyle.TAPE else DeckStyle.DISC
-            else -> runCatching { DeckStyle.valueOf(saved) }.getOrDefault(DeckStyle.TAPE)
+            else -> runCatching { DeckStyle.valueOf(saved) }.getOrDefault(DeckStyle.GLASS)
         }
         mutableStateOf(initial)
     }
@@ -202,6 +216,7 @@ fun NowPlayingScreen(
 
     var showSleepDialog by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
+    var showDeckGallery by remember { mutableStateOf(false) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
 
@@ -388,10 +403,24 @@ fun NowPlayingScreen(
                                 )
                                 Text(
                                     text = buildString {
-                                        append(if (signalPath.isUsbDacConnected) "USB DAC" else signalPath.outputRoute.label.uppercase())
-                                        if (dspSettings.lowJitterPllEnabled && signalPath.isUsbDacConnected) append(" • PLL")
+                                        when {
+                                            signalPath.isUsbDacConnected -> {
+                                                append("USB DAC")
+                                                if (dspSettings.lowJitterPllEnabled) append(" • PLL")
+                                            }
+                                            signalPath.isBluetoothConnected && signalPath.btUpscaleActive -> {
+                                                append("BT • ${signalPath.btUpscaleBadge}")
+                                            }
+                                            signalPath.isBluetoothConnected -> append("BLUETOOTH")
+                                            signalPath.btUpscaleActive -> append(signalPath.btUpscaleBadge)
+                                            else -> append(signalPath.outputRoute.label.uppercase())
+                                        }
                                     },
-                                    style = MonoStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = routeAccent),
+                                    style = MonoStyle.copy(
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (signalPath.btUpscaleActive && !signalPath.isUsbDacConnected) AuraColors.Cyan else routeAccent
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -400,28 +429,54 @@ fun NowPlayingScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // Compact 5-Mode Retro / Glass Deck Style Cycle Pill
+                        // Effortless 3-tap Liquid Glass Deck Switcher: ‹ Prev | STYLE ▾ Gallery | › Next
                         Surface(
                             color = RtfAmberDim,
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(0.95.dp, RtfAmber.copy(alpha = 0.66f)),
-                            modifier = Modifier.liquidTouch(pressedScale = 0.91f) { setDeckStyle(deckStyle.next()) }
+                            border = BorderStroke(0.95.dp, RtfAmber.copy(alpha = 0.66f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Album,
-                                    contentDescription = "Cycle Deck Style",
-                                    tint = RtfAmber,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = deckStyle.shortLabel,
-                                    style = MonoStyle.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = RtfAmber)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .liquidTouch(pressedScale = 0.84f) { setDeckStyle(deckStyle.prev()) }
+                                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "‹",
+                                        style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RtfAmber)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .liquidTouch(pressedScale = 0.91f) { showDeckGallery = true }
+                                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "${deckStyle.shortLabel} ▾",
+                                        style = MonoStyle.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = RtfCream),
+                                        maxLines = 1
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .liquidTouch(pressedScale = 0.84f) { setDeckStyle(deckStyle.next()) }
+                                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "›",
+                                        style = MonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RtfAmber)
+                                    )
+                                }
                             }
                         }
                         if (track != null) {
@@ -722,6 +777,7 @@ fun NowPlayingScreen(
                             ) {
                         // Glossy obsidian vinyl/CD disc surface with fine micro-grooves & specular light cones
                         Canvas(modifier = Modifier.fillMaxSize()) {
+                            if (size.minDimension <= 4f) return@Canvas
                             val cx = size.width / 2f
                             val cy = size.height / 2f
                             val rOuter = size.minDimension / 2f
@@ -831,8 +887,25 @@ fun NowPlayingScreen(
                     }
                     }
                     }
+                    else -> Box(
+                        modifier = Modifier.fillMaxWidth().height(bezelSize),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExtraDeckVisualizerCard(
+                            style = shownStyle,
+                            track = shownTrack,
+                            meters = meters,
+                            signalPath = signalPath,
+                            isPlaying = isPlaying,
+                            spinAngle = effectiveSpinAngle,
+                            routeAccent = routeAccent,
+                            boxSize = (bezelSize - 6.dp).coerceAtMost(294.dp),
+                            cardWidth = cassetteWidth,
+                            modifier = cardDragMod
+                        )
+                    }
+                    }
                 }
-            }
 
             // Floating swipe indicator pill while dragging disc/cassette
             androidx.compose.animation.AnimatedVisibility(
@@ -1341,48 +1414,73 @@ fun NowPlayingScreen(
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                 Text(
-                    "DECK VISUALIZER STYLE",
+                    "DECK VISUALIZER STYLE (28 LIVE STYLES)",
                     style = MonoStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = RtfAmber, letterSpacing = 1.sp),
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DeckStyle.entries.forEach { style ->
-                        val selected = style == deckStyle
-                        Surface(
-                            color = if (selected) RtfAmber.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                if (selected) 1.2.dp else 0.7.dp,
-                                if (selected) RtfAmber else Color.White.copy(alpha = 0.18f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .liquidTouch(pressedScale = 0.91f) { setDeckStyle(style) }
+                    Surface(
+                        color = RtfAmber.copy(alpha = 0.20f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.1.dp, RtfAmber.copy(alpha = 0.72f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidTouch(pressedScale = 0.94f) {
+                                showMoreSheet = false
+                                showDeckGallery = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = style.shortLabel,
-                                    style = MonoStyle.copy(
-                                        fontSize = 9.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) RtfAmber else RtfCream.copy(alpha = 0.78f)
-                                    ),
-                                    maxLines = 1
+                                    text = deckStyle.fullLabel,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RtfCream),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Tap to browse 11 Glass & Retro decks",
+                                    style = MonoStyle.copy(fontSize = 9.sp, color = RtfAmber)
                                 )
                             }
+                            Text(
+                                text = "ALL 11 ›",
+                                style = MonoStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = RtfAmber)
+                            )
+                        }
+                    }
+                    Surface(
+                        color = AuraColors.Cyan.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, AuraColors.Cyan.copy(alpha = 0.65f)),
+                        modifier = Modifier.liquidTouch(pressedScale = 0.90f) {
+                            val others = DeckStyle.entries.filter { it != deckStyle }
+                            setDeckStyle(others.random())
+                        }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "SHUFFLE",
+                                style = MonoStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AuraColors.Cyan)
+                            )
                         }
                     }
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 SheetActionRow(
                     icon = Icons.Rounded.Bedtime,
-                    label = if (sleepTimerMinutes != null) "Sleep Timer ($sleepTimerMinutes min left)" else "Sleep Timer",
+                    label = if (sleepTimerMinutes != null) "Sleep Timer ($sleepTimerMinutes min • Fade)" else "Sleep Timer (Fade-Out)",
                     tint = if (sleepTimerMinutes != null) AuraColors.Cyan else RtfCream,
                     onClick = { showMoreSheet = false; showSleepDialog = true }
                 )
@@ -1419,6 +1517,16 @@ fun NowPlayingScreen(
                 )
             }
         }
+    }
+
+    if (showDeckGallery) {
+        DeckVisualizerGallerySheet(
+            currentStyle = deckStyle,
+            onSelectStyle = { style ->
+                setDeckStyle(style)
+            },
+            onDismiss = { showDeckGallery = false }
+        )
     }
 
     if (showSleepDialog) {
@@ -1779,6 +1887,7 @@ private fun PrismLiquidGlassCard(
     ) {
         // Soft live-energy prismatic halo behind the crystal glass frame
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.minDimension <= 4f) return@Canvas
             val r = size.minDimension * (0.46f + energy * 0.10f)
             drawCircle(
                 brush = Brush.radialGradient(
@@ -2038,6 +2147,7 @@ private fun LiquidGlassOrbCard(
     ) {
         // Outer reactive chromatic liquid-energy wave rings
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.minDimension <= 4f) return@Canvas
             val cx = size.width / 2f
             val cy = size.height / 2f
             val baseR = size.minDimension * 0.44f
@@ -2110,6 +2220,7 @@ private fun LiquidGlassOrbCard(
                 )
                 // Glossy convex glass dome overlay + crescent top light reflection
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (size.minDimension <= 4f) return@Canvas
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val r = size.minDimension / 2f

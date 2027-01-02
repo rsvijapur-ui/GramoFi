@@ -137,6 +137,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _batteryUnrestricted = MutableStateFlow(checkBatteryUnrestricted())
     val batteryUnrestricted: StateFlow<Boolean> = _batteryUnrestricted.asStateFlow()
 
+    val darkSwipeDisclaimerSeen: StateFlow<Boolean> = settingsRepo.darkSwipeDisclaimerSeenFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun markDarkSwipeDisclaimerSeen() {
+        viewModelScope.launch {
+            settingsRepo.markDarkSwipeDisclaimerSeen()
+        }
+    }
+
     val allTracks: StateFlow<List<TrackEntity>> = db.trackDao().observeAllTracks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -787,8 +796,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 remaining--
                 _sleepTimerMinutesRemaining.value = if (remaining > 0) remaining else null
             }
-            engine.pause()
-            _toastMessage.tryEmit("Sleep timer finished — playback paused")
+            if (engine.isPlaying.value) {
+                val origVol = dacManager.getSystemVolumeFraction()
+                val steps = 15
+                for (step in steps - 1 downTo 1) {
+                    dacManager.setSystemVolumeFraction(origVol * (step.toFloat() / steps))
+                    delay(180L)
+                }
+                engine.pause()
+                delay(120L)
+                dacManager.setSystemVolumeFraction(origVol)
+            } else {
+                engine.pause()
+            }
+            _toastMessage.tryEmit("Sleep timer finished — faded out & paused")
         }
     }
 

@@ -65,23 +65,36 @@ import kotlin.math.sin
 data class LiquidGlassConfig(
     val clarityPercent: Int = 45,
     val refractionEnabled: Boolean = true,
-    val tintTheme: Int = 0 // 0=Adaptive Sapphire, 1=Crystal Silver, 2=Emerald Glass, 3=Amethyst Dusk
+    val tintTheme: Int = 0, // 0=Adaptive Sapphire, 1=Crystal Silver, 2=Emerald Glass, 3=Amethyst Dusk
+    val displayMode: Int = 0 // 0=Adaptive Blur, 1=Dark Blur, 2=AMOLED True-Black Glass
 ) {
     private val t: Float get() = ((clarityPercent.coerceIn(10, 100) - 10) / 90f).coerceIn(0f, 1f)
 
-    val cardBaseAlpha: Float get() = 0.14f + t * 0.44f       // 0.14 (clear) .. 0.58 (frosted)
-    val elevatedBaseAlpha: Float get() = 0.22f + t * 0.44f   // 0.22 (clear) .. 0.66 (frosted)
-    val dockBaseAlpha: Float get() = 0.54f + t * 0.40f       // Always readable floor 0.54 .. 0.94
-    val miniBarBaseAlpha: Float get() = 0.52f + t * 0.40f    // Always readable floor 0.52 .. 0.92
-    val tabTrackAlpha: Float get() = 0.20f + t * 0.36f       // 0.20 .. 0.56
+    val isAmoled: Boolean get() = displayMode == 2
+    val isDarkBlur: Boolean get() = displayMode == 1
+    val cardBaseAlpha: Float get() = when (displayMode) {
+        2 -> 0.16f + t * 0.36f // Pure OLED contrast glass
+        1 -> 0.22f + t * 0.42f // Deep cinema dark blur
+        else -> 0.14f + t * 0.44f
+    }
+    val elevatedBaseAlpha: Float get() = when (displayMode) {
+        2 -> 0.26f + t * 0.40f
+        1 -> 0.30f + t * 0.42f
+        else -> 0.22f + t * 0.44f
+    }
+    val dockBaseAlpha: Float get() = if (displayMode == 2) (0.72f + t * 0.24f) else (0.54f + t * 0.40f)
+    val miniBarBaseAlpha: Float get() = if (displayMode == 2) (0.68f + t * 0.26f) else (0.52f + t * 0.40f)
+    val tabTrackAlpha: Float get() = 0.20f + t * 0.36f
     val sheenScale: Float get() = if (refractionEnabled) 1.0f else 0.42f
     val borderTopAlpha: Float get() = if (refractionEnabled) (0.76f - t * 0.16f) else 0.34f
     val baseGlassColor: Color
-        get() = when (tintTheme) {
-            1 -> Color(0xFF1A1F2A) // Crystal Silver
-            2 -> Color(0xFF0C1E22) // Emerald Glass
-            3 -> Color(0xFF1D1530) // Amethyst Dusk
-            else -> Color(0xFF101628) // Adaptive Sapphire
+        get() = when {
+            displayMode == 2 -> Color(0xFF040507) // True AMOLED dark-glass base
+            displayMode == 1 -> Color(0xFF090C14) // Deep dark blur tint
+            tintTheme == 1 -> Color(0xFF1A1F2A)   // Crystal Silver
+            tintTheme == 2 -> Color(0xFF0C1E22)   // Emerald Glass
+            tintTheme == 3 -> Color(0xFF1D1530)   // Amethyst Dusk
+            else -> Color(0xFF101628)             // Adaptive Sapphire
         }
     val accentTint: Color
         get() = when (tintTheme) {
@@ -95,6 +108,12 @@ data class LiquidGlassConfig(
             1 -> "Crystal"
             2 -> "Emerald"
             3 -> "Amethyst"
+            else -> "Adaptive"
+        }
+    val displayModeLabel: String
+        get() = when (displayMode) {
+            1 -> "Dark Blur"
+            2 -> "AMOLED"
             else -> "Adaptive"
         }
 }
@@ -210,32 +229,38 @@ fun AmbientGlassBackdrop(
     isPlaying: Boolean,
     artworkPath: String? = null,
     intense: Boolean = false,
+    beatPulse: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassConfig.current
+    val smoothBeat by animateFloatAsState(
+        targetValue = if (isPlaying && beatPulse.isFinite()) beatPulse.coerceIn(0f, 1f) else 0f,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = 420f),
+        label = "ambBeatPulse"
+    )
     val c1 by animateColorAsState(
         when (glass.tintTheme) {
-            1 -> Color(0xFF283449)
-            2 -> Color(0xFF0E4D49)
-            3 -> Color(0xFF3E2268)
+            1 -> Color(0xFF2B374E)
+            2 -> Color(0xFF0F514C)
+            3 -> Color(0xFF42246E)
             else -> palette.primary
         },
-        tween(750),
+        tween(820),
         label = "ambPrimary"
     )
     val c2 by animateColorAsState(
         when (glass.tintTheme) {
-            1 -> Color(0xFF1D2434)
-            2 -> Color(0xFF133A5A)
-            3 -> Color(0xFF21245A)
+            1 -> Color(0xFF1F2739)
+            2 -> Color(0xFF143E60)
+            3 -> Color(0xFF232660)
             else -> palette.secondary
         },
-        tween(750),
+        tween(820),
         label = "ambSecondary"
     )
     val c3 by animateColorAsState(
         if (glass.tintTheme == 0) palette.accent else glass.accentTint,
-        tween(750),
+        tween(820),
         label = "ambAccent"
     )
 
@@ -260,7 +285,7 @@ fun AmbientGlassBackdrop(
         initialValue = 0f,
         targetValue = (2f * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 16000 else 30000, easing = LinearEasing),
+            animation = tween(durationMillis = if (isPlaying) 14000 else 28000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ambPhase"
@@ -268,21 +293,25 @@ fun AmbientGlassBackdrop(
 
     val hasPoster = bgArtwork != null
     val strength = when {
-        hasPoster && intense -> 0.30f
-        hasPoster -> 0.24f
-        intense -> 0.64f
-        else -> 0.44f
+        glass.isAmoled -> if (intense) (0.20f + smoothBeat * 0.12f) else (0.10f + smoothBeat * 0.06f)
+        glass.isDarkBlur && hasPoster && intense -> 0.24f + smoothBeat * 0.10f
+        glass.isDarkBlur -> 0.18f + smoothBeat * 0.08f
+        hasPoster && intense -> 0.34f + smoothBeat * 0.14f
+        hasPoster -> 0.25f + smoothBeat * 0.08f
+        intense -> 0.66f + smoothBeat * 0.16f
+        else -> 0.45f + smoothBeat * 0.10f
     }
+    val baseBgColor = if (glass.isAmoled) Color.Black else AuraColors.Obsidian
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(AuraColors.Obsidian)
+            .background(baseBgColor)
     ) {
-        // Clearly visible blurred song poster wallpaper with smooth crossfade on track change
+        // Clearly visible blurred song poster wallpaper with silky crossfade & subtle beat breathing
         androidx.compose.animation.Crossfade(
             targetState = bgArtwork,
-            animationSpec = tween(550),
+            animationSpec = tween(620),
             label = "posterBackdropCrossfade"
         ) { art ->
             if (art != null) {
@@ -293,13 +322,20 @@ fun AmbientGlassBackdrop(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            alpha = if (intense) 0.68f else 0.38f
-                            scaleX = 1.18f
-                            scaleY = 1.18f
+                            val baseArtAlpha = when {
+                                glass.isAmoled -> if (intense) 0.24f else 0.08f
+                                glass.isDarkBlur -> if (intense) 0.44f else 0.24f
+                                else -> if (intense) 0.72f else 0.42f
+                            }
+                            alpha = (baseArtAlpha + smoothBeat * 0.07f).coerceIn(0f, 0.90f)
+                            val s = 1.18f + smoothBeat * 0.032f
+                            scaleX = s
+                            scaleY = s
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 compositingStrategy = CompositingStrategy.Offscreen
+                                val blurR = if (glass.isAmoled) 68f else 48f
                                 renderEffect = RenderEffect
-                                    .createBlurEffect(42f, 42f, Shader.TileMode.MIRROR)
+                                    .createBlurEffect(blurR, blurR, Shader.TileMode.MIRROR)
                                     .asComposeRenderEffect()
                             }
                         }
@@ -307,59 +343,78 @@ fun AmbientGlassBackdrop(
             }
         }
 
-        // Ultra-fluid 120 Hz natively-soft radial gradient orbs (NO per-frame RenderEffect stall!)
+        // Ultra-fluid 120 Hz natively-soft radial gradient orbs synced to real FFT beat onset
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            if (w <= 4f || h <= 4f) return@Canvas
 
             val x1 = w * (0.20f + 0.15f * cos(phase))
             val y1 = h * (0.14f + 0.08f * sin(phase))
+            val r1 = w * (if (glass.isAmoled) 0.72f else 0.98f + smoothBeat * 0.10f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(c1.copy(alpha = strength), c1.copy(alpha = strength * 0.28f), Color.Transparent),
+                    colors = listOf(c1.copy(alpha = strength.coerceIn(0f, 0.92f)), c1.copy(alpha = (strength * 0.30f).coerceIn(0f, 0.6f)), Color.Transparent),
                     center = Offset(x1, y1),
-                    radius = w * 0.96f
+                    radius = r1
                 ),
-                radius = w * 0.96f,
+                radius = r1,
                 center = Offset(x1, y1)
             )
 
             val x2 = w * (0.84f + 0.14f * sin(phase * 0.85f))
             val y2 = h * (0.44f + 0.11f * cos(phase * 0.72f))
+            val r2 = w * (if (glass.isAmoled) 0.66f else 0.94f + smoothBeat * 0.09f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(c2.copy(alpha = strength * 0.92f), c2.copy(alpha = strength * 0.24f), Color.Transparent),
+                    colors = listOf(c2.copy(alpha = (strength * 0.92f).coerceIn(0f, 0.85f)), c2.copy(alpha = (strength * 0.24f).coerceIn(0f, 0.5f)), Color.Transparent),
                     center = Offset(x2, y2),
-                    radius = w * 0.92f
+                    radius = r2
                 ),
-                radius = w * 0.92f,
+                radius = r2,
                 center = Offset(x2, y2)
             )
 
             val x3 = w * (0.50f + 0.16f * sin(phase * 1.15f + 1.3f))
             val y3 = h * (0.86f + 0.05f * cos(phase * 0.92f))
+            val r3 = w * (if (glass.isAmoled) 0.60f else 0.86f + smoothBeat * 0.12f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(c3.copy(alpha = strength * 0.34f), Color.Transparent),
+                    colors = listOf(c3.copy(alpha = ((strength * 0.36f) + smoothBeat * 0.12f).coerceIn(0f, 0.72f)), Color.Transparent),
                     center = Offset(x3, y3),
-                    radius = w * 0.84f
+                    radius = r3
                 ),
-                radius = w * 0.84f,
+                radius = r3,
                 center = Offset(x3, y3)
             )
         }
 
-        // Light optical contrast veil so the blurred song poster glows clearly behind glass UI
+        // Apple Liquid Glass multi-stop optical contrast veil for seamless luminous blending
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x28000000),
-                            Color(0x1404060E),
-                            Color(0x5803040A)
-                        )
+                        colors = when {
+                            glass.isAmoled -> listOf(
+                                Color(0xBB000000),
+                                Color(0x55000000),
+                                Color(0xAA000000),
+                                Color(0xEE000000)
+                            )
+                            glass.isDarkBlur -> listOf(
+                                Color(0x66000000),
+                                Color(0x3803050C),
+                                Color(0x5502030A),
+                                Color(0x99020308)
+                            )
+                            else -> listOf(
+                                Color(0x22000000),
+                                Color(0x0E050814),
+                                Color(0x1C04060F),
+                                Color(0x5203040A)
+                            )
+                        }
                     )
                 )
         )
@@ -565,62 +620,63 @@ fun GlassCard(
     )
     val rawBase = if (elevated) glass.elevatedBaseAlpha else glass.cardBaseAlpha
     val baseFill = glass.baseGlassColor.copy(
-        alpha = (rawBase + if (onClick != null && pressed) 0.12f else 0f).coerceIn(0.12f, 0.78f)
+        alpha = ((rawBase * 0.90f) + if (onClick != null && pressed) 0.11f else 0f).coerceIn(0.10f, 0.74f)
     )
     val sheen = glass.sheenScale
-    val rimCool = if (glass.refractionEnabled) Color(0xFFCDE6FF) else Color.White
+    val rimCool = if (glass.refractionEnabled) Color(0xFFD6EAFF) else Color.White
     val border = BorderStroke(
-        width = if (elevated || (onClick != null && pressed)) 1.3.dp else if (glass.refractionEnabled) 1.1.dp else 0.9.dp,
+        width = if (elevated || (onClick != null && pressed)) 1.15.dp else if (glass.refractionEnabled) 0.95.dp else 0.8.dp,
         brush = Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = (borderAlpha + 0.14f).coerceAtMost(0.95f)),
-                borderTint.copy(alpha = if (elevated || pressed) 0.62f else 0.34f * sheen),
-                Color.White.copy(alpha = if (pressed) 0.24f else 0.10f),
-                rimCool.copy(alpha = (if (elevated) 0.42f else 0.28f) * sheen)
+                Color.White.copy(alpha = (borderAlpha + 0.08f).coerceAtMost(0.82f)),
+                borderTint.copy(alpha = if (elevated || pressed) 0.48f else 0.26f * sheen),
+                Color.White.copy(alpha = if (pressed) 0.18f else 0.06f),
+                rimCool.copy(alpha = (if (elevated) 0.34f else 0.22f) * sheen)
             )
         )
     )
     val view = LocalView.current
     val innerMod = Modifier
         .background(
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = (if (onClick != null && pressed) 0.34f else if (elevated) 0.26f else 0.18f) * sheen),
-                    tint.copy(alpha = if (elevated) 0.11f else 0.05f),
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (if (onClick != null && pressed) 0.28f else if (elevated) 0.21f else 0.14f) * sheen),
+                    tint.copy(alpha = if (elevated) 0.08f else 0.035f),
                     Color.Transparent,
-                    Color.Black.copy(alpha = 0.14f)
+                    rimCool.copy(alpha = 0.045f * sheen),
+                    Color.Black.copy(alpha = 0.10f)
                 )
             )
         )
         .drawBehind {
             if (glass.refractionEnabled) {
-                // Curved upper optical meniscus specular highlight
+                // Soft feathered top optical meniscus highlight
                 drawLine(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = if (elevated || pressed) 0.88f else 0.64f),
-                            rimCool.copy(alpha = if (elevated || pressed) 0.54f else 0.32f),
+                            Color.White.copy(alpha = if (elevated || pressed) 0.72f else 0.50f),
+                            rimCool.copy(alpha = if (elevated || pressed) 0.42f else 0.24f),
                             Color.Transparent
                         )
                     ),
-                    start = Offset(size.width * 0.05f, 1.3f),
-                    end = Offset(size.width * 0.95f, 1.3f),
-                    strokeWidth = 2.3f
+                    start = Offset(size.width * 0.06f, 1.1f),
+                    end = Offset(size.width * 0.94f, 1.1f),
+                    strokeWidth = 1.9f
                 )
-                // Soft inner lower bounce caustic
+                // Subtle lower bounce caustic
                 drawLine(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            rimCool.copy(alpha = if (elevated) 0.34f else 0.18f),
-                            tint.copy(alpha = 0.22f),
+                            rimCool.copy(alpha = if (elevated) 0.26f else 0.14f),
+                            tint.copy(alpha = 0.16f),
                             Color.Transparent
                         )
                     ),
-                    start = Offset(size.width * 0.14f, size.height - 1.2f),
-                    end = Offset(size.width * 0.86f, size.height - 1.2f),
-                    strokeWidth = 1.4f
+                    start = Offset(size.width * 0.16f, size.height - 1.1f),
+                    end = Offset(size.width * 0.84f, size.height - 1.1f),
+                    strokeWidth = 1.2f
                 )
             }
         }

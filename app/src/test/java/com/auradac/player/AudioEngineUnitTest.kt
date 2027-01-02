@@ -704,6 +704,133 @@ class AudioEngineUnitTest {
         assertTrue(DspSettings().liquidRefractionEnabled)
     }
 
+    @Test
+    fun deckStyles_contains11GlassAndRetroVisualizers() {
+        val entries = com.auradac.player.ui.screens.DeckStyle.entries
+        assertEquals("Expected 11 pure Glass & Retro deck visualizers", 11, entries.size)
+        assertEquals("shortLabel values must be unique", entries.size, entries.map { it.shortLabel }.toSet().size)
+        assertTrue("Every deck style must have non-blank labels", entries.all { it.fullLabel.isNotBlank() && it.hintName.isNotBlank() })
+        assertEquals(entries.first(), entries.last().next())
+        assertEquals(entries.last(), entries.first().prev())
+    }
+
+    @Test
+    fun crossfeedAndTubeWarmth_workIndependentlyWithZeroDcBias() {
+        val sr = 48000
+        val frames = 2048
+        // 1) Crossfeed MUST blend left-only signal into right channel even when EQ enabled == false!
+        val cfDsp = AudioDspProcessor()
+        val leftOnly = FloatArray(frames * 2) { i ->
+            if (i % 2 == 0) sin(2.0 * PI * 300.0 * (i / 2).toDouble() / sr).toFloat() * 0.5f else 0f
+        }
+        cfDsp.processBlock(
+            leftOnly, frames, sr,
+            DspSettings(
+                enabled = false,
+                bitPerfectMode = false,
+                crossfeedEnabled = true,
+                crossfeedStrength = 0.85f,
+                bassMonoAnchorEnabled = false,
+                dcBlockerEnabled = false,
+                subBassGuardEnabled = false
+            ),
+            bypassDsp = false, null, null
+        )
+        val rightEnergy = (frames - 512 until frames).maxOf { abs(leftOnly[it * 2 + 1]) }
+        assertTrue("Crossfeed must bleed signal into right channel even when EQ is off (got $rightEnergy)", rightEnergy > 0.04f)
+
+        // 2) Tube + Vinyl warmth must NOT introduce DC bias into USB DACs
+        val tubeDsp = AudioDspProcessor()
+        val tubeBuf = FloatArray(8192 * 2) { i ->
+            sin(2.0 * PI * 220.0 * (i / 2).toDouble() / sr).toFloat() * 0.55f
+        }
+        tubeDsp.processBlock(
+            tubeBuf, 8192, sr,
+            DspSettings(
+                enabled = false,
+                bitPerfectMode = false,
+                tubeWarmthPercent = 40,
+                vinylWarmthEnabled = true,
+                detailRestorePercent = 30,
+                binauralFocusEnabled = true,
+                softLimiterEnabled = true,
+                truePeakLimiterEnabled = true
+            ),
+            bypassDsp = false, null, null
+        )
+        val tailDc = (6144 until 8192).map { tubeBuf[it * 2].toDouble() }.average()
+        assertTrue("Tube + Vinyl warmth must stay DC-free (dc=$tailDc)", abs(tailDc) < 0.015)
+        assertTrue("USB DAC upgrades must stay bounded inside -1.5 dBFS", tubeBuf.all { it.isFinite() && it in -0.86f..0.86f })
+        assertEquals(0, tubeDsp.latestMeters.clipEventsCount)
+    }
+
+    @Test
+    fun spectrumAnalyzer_emits28LiveBoundedBands() {
+        val dsp = AudioDspProcessor()
+        val sr = 48000
+        val frames = 1024
+        val activeBuf = FloatArray(frames * 2) { i ->
+            val t = (i / 2).toDouble() / sr
+            (sin(2.0 * PI * 120.0 * t) * 0.45 + sin(2.0 * PI * 1000.0 * t) * 0.35).toFloat()
+        }
+        val settings = DspSettings(bitPerfectMode = false, softLimiterEnabled = true)
+        dsp.processBlock(activeBuf, frames, sr, settings, bypassDsp = false, null, null)
+        val live = dsp.latestMeters.spectrum
+        assertEquals("Spectrum must contain 28 bands", 28, live.size)
+        assertTrue("All spectrum values must be finite in [0, 1]", live.all { it.isFinite() && it in 0f..1f })
+        assertTrue("Active audio must produce non-zero beat/mid spectrum energy", live.maxOrNull() ?: 0f > 0.25f)
+
+        // True FFT frequency isolation: pure 1 kHz sine must peak in mid bands (11..15) and NOT light up sub-bass (0..2)
+        val midDsp = AudioDspProcessor()
+        val midBuf = FloatArray(frames * 2) { i ->
+            (sin(2.0 * PI * 1000.0 * (i / 2).toDouble() / sr) * 0.5).toFloat()
+        }
+        midDsp.processBlock(midBuf, frames, sr, settings, bypassDsp = false, null, null)
+        val midSpec = midDsp.latestMeters.spectrum
+        val peakBand = midSpec.indices.maxByOrNull { midSpec[it] } ?: -1
+        assertTrue("Pure 1 kHz tone must peak in mid band 11..15 (got $peakBand)", peakBand in 11..15)
+        assertTrue("Sub-bass band 0 must stay quiet on pure 1 kHz tone (got ${midSpec[0]})", midSpec[0] < 0.20f)
+
+        // After resetState + silence, spectrum & beatPulse must return cleanly to zero
+        dsp.resetState()
+        val silentBuf = FloatArray(frames * 2)
+        dsp.processBlock(silentBuf, frames, sr, settings, bypassDsp = false, null, null)
+        val silent = dsp.latestMeters.spectrum
+        assertEquals(28, silent.size)
+        assertTrue("Silent spectrum must stay near zero", silent.all { it.isFinite() && it < 0.01f })
+        assertTrue("Silent beatPulse must be near zero", dsp.latestMeters.beatPulse < 0.01f)
+    }
+
+    @Test
+    fun btTwsUpscaler_rescuesBudgetTwsWithoutClipping() {
+        val dsp = AudioDspProcessor()
+        val sr = 48000
+        val frames = 2048
+        val hotBuf = FloatArray(frames * 2) { i ->
+            val t = (i / 2).toDouble() / sr
+            (sin(2.0 * PI * 75.0 * t) * 0.9 + sin(2.0 * PI * 6500.0 * t) * 0.7).toFloat()
+        }
+        val settings = DspSettings(
+            bitPerfectMode = false,
+            btUpscaleMode = com.auradac.player.audio.model.BtUpscaleMode.BUDGET_TWS,
+            btUpscaleStrengthPercent = 100,
+            softLimiterEnabled = true,
+            truePeakLimiterEnabled = true
+        )
+        dsp.processBlock(
+            samples = hotBuf,
+            frames = frames,
+            sampleRateHz = sr,
+            settings = settings,
+            bypassDsp = false,
+            replayGainTrackDb = null,
+            replayGainAlbumDb = null,
+            isBluetoothOutput = true
+        )
+        assertTrue("BT TWS Upscaler must stay strictly bounded under -2.5 dBFS BT ceiling (0.76)", hotBuf.all { it.isFinite() && it in -0.76f..0.76f })
+        assertEquals("BT TWS Upscaler must produce zero clip events", 0, dsp.latestMeters.clipEventsCount)
+    }
+
     private fun putU16LE(b: ByteArray, o: Int, v: Int) {
         b[o] = (v and 0xFF).toByte(); b[o + 1] = ((v ushr 8) and 0xFF).toByte()
     }

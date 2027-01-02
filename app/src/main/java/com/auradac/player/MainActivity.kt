@@ -31,11 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -221,6 +223,8 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
     val sleepTimerMinutes by viewModel.sleepTimerMinutesRemaining.collectAsState()
     val systemVolume by viewModel.systemVolume.collectAsState()
     val batteryUnrestricted by viewModel.batteryUnrestricted.collectAsState()
+    val darkSwipeDisclaimerSeen by viewModel.darkSwipeDisclaimerSeen.collectAsState()
+    var showDarkSwipeDisclaimer by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -257,12 +261,14 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
     val liquidGlassConfig = remember(
         dspSettings.glassClarityPercent,
         dspSettings.liquidRefractionEnabled,
-        dspSettings.glassTintTheme
+        dspSettings.glassTintTheme,
+        dspSettings.displayGlassMode
     ) {
         com.auradac.player.ui.theme.LiquidGlassConfig(
             clarityPercent = dspSettings.glassClarityPercent,
             refractionEnabled = dspSettings.liquidRefractionEnabled,
-            tintTheme = dspSettings.glassTintTheme
+            tintTheme = dspSettings.glassTintTheme,
+            displayMode = dspSettings.displayGlassMode
         )
     }
 
@@ -275,7 +281,8 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
             palette = artworkPalette,
             isPlaying = isPlaying,
             artworkPath = currentTrack?.artworkPath,
-            intense = (currentTab == NavTab.PLAYING)
+            intense = (currentTab == NavTab.PLAYING),
+            beatPulse = meters.beatPulse
         )
 
         Scaffold(
@@ -379,7 +386,11 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
                     onInspectTags = { inspectingTrack = currentTrack },
                     onSetSleepTimer = { viewModel.setSleepTimer(it) },
                     onOpenDarkSwipe = {
-                        context.startActivity(Intent(context, ScreenOffGestureActivity::class.java))
+                        if (darkSwipeDisclaimerSeen) {
+                            context.startActivity(Intent(context, ScreenOffGestureActivity::class.java))
+                        } else {
+                            showDarkSwipeDisclaimer = true
+                        }
                     },
                     onSetVolumeMode = { viewModel.setVolumeMode(it) },
                     onSetSystemVolume = { viewModel.setSystemVolume(it) },
@@ -628,6 +639,69 @@ private fun AuraDacApp(viewModel: PlayerViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidateTrack = null }) {
+                    Text("Cancel", color = AuraColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showDarkSwipeDisclaimer) {
+        AlertDialog(
+            onDismissRequest = { showDarkSwipeDisclaimer = false },
+            containerColor = AuraColors.SurfaceElevated,
+            shape = RoundedCornerShape(26.dp),
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bedtime,
+                        contentDescription = null,
+                        tint = AuraColors.Gold,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        "How Dark Swipe Mode Works",
+                        color = AuraColors.Gold,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Dark Swipe turns your screen pure OLED black to save battery and prevent night glare while listening.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AuraColors.TextSecondary
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("• Swipe Left / Right  →  Next / Previous Song", style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Medium)
+                        Text("• Double-Tap Screen  →  Play / Pause", style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Medium)
+                        Text("• Swipe Down / Exit  →  Return to Player", style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Medium)
+                    }
+                    Text(
+                        "This guide is shown only once for first-time users and will not appear again.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AuraColors.Cyan
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDarkSwipeDisclaimer = false
+                        viewModel.markDarkSwipeDisclaimerSeen()
+                        context.startActivity(Intent(context, ScreenOffGestureActivity::class.java))
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = AuraColors.Gold)
+                ) {
+                    Text("Got it • Enable", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDarkSwipeDisclaimer = false }) {
                     Text("Cancel", color = AuraColors.TextSecondary)
                 }
             }

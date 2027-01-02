@@ -41,7 +41,9 @@ data class UsbDacInfo(
     val maxChannels: Int = 2,
     val activeAudioDeviceName: String = "Internal Speaker",
     val activeDeviceTypeLabel: String = "Built-in",
-    val activeMixerBehaviorLabel: String = "System Mixer"
+    val activeMixerBehaviorLabel: String = "System Mixer",
+    val isBluetoothConnected: Boolean = false,
+    val connectedBtName: String = ""
 ) {
     val vidPidHex: String
         get() = if (vendorId == 0 && productId == 0) "—" else String.format("%04X:%04X", vendorId, productId)
@@ -196,16 +198,24 @@ class UsbDacManager(private val context: Context) {
         }
         currentUsbAudioDevice = usbAudioOut
 
+        val btOut = outputs.firstOrNull { dev ->
+            dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER) ||
+                dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        }
         val primaryOut = usbAudioOut
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }
-            ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
+            ?: btOut
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        val isBtActive = (primaryOut != null && primaryOut === btOut)
+        val btDeviceName = btOut?.productName?.toString()?.takeIf { it.isNotBlank() } ?: if (btOut != null) "Bluetooth Audio" else ""
 
-        val deviceTypeLabel = when (primaryOut?.type) {
-            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "3.5mm Wired"
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth"
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Speaker"
+        val deviceTypeLabel = when {
+            primaryOut?.type == AudioDeviceInfo.TYPE_USB_DEVICE || primaryOut?.type == AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"
+            primaryOut?.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || primaryOut?.type == AudioDeviceInfo.TYPE_WIRED_HEADSET -> "3.5mm Wired"
+            isBtActive -> "Bluetooth"
+            primaryOut?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Speaker"
             else -> "System"
         }
 
@@ -323,8 +333,11 @@ class UsbDacManager(private val context: Context) {
             activeMixerBehaviorLabel = when {
                 activeBitPerfectDevice != null -> "Bit-Perfect Exclusive"
                 usbAudioOut != null -> "Direct USB"
+                isBtActive -> "Bluetooth TWS Ready"
                 else -> "System Mixer"
-            }
+            },
+            isBluetoothConnected = isBtActive,
+            connectedBtName = btDeviceName
         )
     }
 

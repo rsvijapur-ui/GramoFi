@@ -128,6 +128,14 @@ enum class SpatialAudioMode(val label: String, val badge: String, val descriptio
     DOLBY_ATMOS("Atmos 3D Spatial", "ATMOS 3D*", "Cinema 3D overhead height reflections, deep LFE & wide object dome (*DSP virtualization)")
 }
 
+enum class BtUpscaleMode(val label: String, val badge: String, val description: String) {
+    OFF("Off", "OFF", "No Bluetooth harmonic upscaling"),
+    AUTO("Auto BT", "BT AUTO", "Auto-enhances whenever any Bluetooth headphones, neckband or TWS connects"),
+    BUDGET_TWS("Budget TWS", "TWS PRO", "Maximum rescue for cheap TWS: tight bass, clear vocals, crisp air & anti-clip"),
+    HIRES_AIR("Hi-Res Air", "BT AIR", "SBR harmonic treble recovery & wide stage for AAC/aptX/LDAC TWS"),
+    VOCAL_CLEAR("Vocal & Bass", "BT V+", "De-mudded codec boxiness, crisp vocal focus & controlled bass punch")
+}
+
 enum class GainStageMode(val label: String, val gainDb: Float, val description: String) {
     SENSITIVE_IEM("IEM (-6 dB)", -6f, "Ultra-low noise floor for sensitive BA/dynamic IEMs"),
     PLANAR_IEM("Planar (-2.5 dB)", -2.5f, "Extra zero-distortion headroom for Planar Magnetic IEMs"),
@@ -242,10 +250,17 @@ data class DspSettings(
     val rememberPerDacProfile: Boolean = true,
     // Screen-off OLED Gesture Mode
     val autoScreenOffGesture: Boolean = true,
-    // Apple-inspired Liquid Glass Appearance (GramoFi v2.5.0)
+    // Apple-inspired Liquid Glass Appearance (GramoFi v2.5.0 / v2.7.0)
     val glassClarityPercent: Int = 45,          // 10=Crystal Clear, 45=Liquid Balanced, 100=Tinted Frosted
     val liquidRefractionEnabled: Boolean = true, // Live curved rim caustics & specular meniscus highlights
     val glassTintTheme: Int = 0,                // 0=Adaptive Sapphire, 1=Crystal Silver, 2=Emerald, 3=Amethyst
+    val displayGlassMode: Int = 0,              // 0=Adaptive Blur, 1=Dark Blur, 2=AMOLED True-Black Glass
+    // TWS & Bluetooth Hi-Res Upscaler (GramoFi v2.6.2)
+    val btUpscaleMode: BtUpscaleMode = BtUpscaleMode.AUTO,
+    val btUpscaleStrengthPercent: Int = 80,     // 20..100% harmonic reconstruction intensity
+    // New USB DAC Sound Refinements (GramoFi v2.7.0)
+    val detailRestorePercent: Int = 0,          // 0..100% micro-dynamic pluck/tabla transient restorer
+    val binauralFocusEnabled: Boolean = false,  // Center-only 2.2 kHz vocal/image coherency lock
     val replayGainMode: ReplayGainMode = ReplayGainMode.OFF,
     val replayGainPreampDb: Float = 0f,
     val crossfadeSeconds: Float = 0f,
@@ -294,6 +309,9 @@ data class SignalPathInfo(
     val isBitPerfectActive: Boolean = false,
     val isDopActive: Boolean = false,
     val isUsbDacConnected: Boolean = false,
+    val isBluetoothConnected: Boolean = false,
+    val btUpscaleActive: Boolean = false,
+    val btUpscaleBadge: String = "",
     val isResampled: Boolean = false,
     val antiClipActive: Boolean = true,
     val isoSyncMode: String = "—",
@@ -312,6 +330,7 @@ data class MeterLevels(
     val limiterGainReductionDb: Float = 0f,
     val phaseCorrelation: Float = 1f,
     val crestFactorDb: Float = 0f,
+    val beatPulse: Float = 0f,
     val spectrum: List<Float> = List(28) { 0f }
 )
 

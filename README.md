@@ -45,7 +45,8 @@
 | **🎧 Every Audio Format** | Lossless Hi-Res (`FLAC`, `WAV`, `ALAC`, `AIFF`), 1-bit DSD (`DSF`, `DFF`), and daily formats (`MP3`, `AAC`, `OGG`, `OPUS`) |
 | **📊 Bitrate &amp; Hi-Res DAC** | Up to **32-bit / 384 kHz PCM**, DSD/DoP passthrough &amp; Catmull-Rom 2×/4× upsampler with live signal path readout |
 | **🎵 IEM &amp; Planar Tuning** | Dedicated **CCA PLA13 Planar** studio profile, 5 gain stages (`-6 dB` to `+2 dB` guarded), 10-band Parametric EQ |
-| **✨ Liquid Glass UI** | Apple-inspired **Clear ↔ Frosted** slider, specular rim refraction, 4 glass tint themes &amp; 5 deck styles at **120 Hz** |
+| **✨ Glass &amp; Retro UI (`v2.7.0`)** | **11 pure Glass &amp; Retro decks** (true 1024-pt FFT beat-synced), **`Adaptive` / `Dark Blur` / `AMOLED` Glass**, **Clear ↔ Frosted** slider at **120 Hz** |
+| **🎧 TWS / BT Upscaler** | Rescues **any Bluetooth headphones or budget TWS** with SBC/AAC de-mud, SBR treble air recovery &amp; `-2.5 dBFS` anti-clip headroom |
 
 ---
 
@@ -64,6 +65,7 @@ Turn your display completely black (`#000000`) while keeping music right at your
 | **Double-Tap (`2× Tap`)** | Play / Pause |
 | **Long-Press** | Exit Dark Swipe Mode back to Player |
 
+- **One-Time First-Launch Guide:** Shows a clean gesture guide disclaimer the very first time you enable Dark Swipe — never pops up again afterward.
 - **Galaxy S24 / S24 Ultra / S25 / S25 Ultra Compatibility:** Protects horizontal Next/Previous swipes from One UI system edge-back gestures.
 - **Crisp Haptic Feedback:** Subtle linear-motor vibration confirms every track change, pause, and volume step without looking at the screen.
 - **1-Tap Launch:** Tap the **`Dark Swipe`** moon button directly inside the **Now Playing** screen.
@@ -155,13 +157,18 @@ Built especially for listeners using **In-Ear Monitors (IEMs)**, **Planar Magnet
 
 ---
 
-## 7. Apple-Inspired `Liquid Glass` Edition (`v2.5.0`) &amp; Library Features
+## 7. `Liquid Glass`, `AMOLED` &amp; 11 Glass &amp; Retro Decks (`v2.7.0`)
 
 - **Live `Clear ↔ Frosted` Transparency Slider (`10%–100%`):** Instant presets (**`Clear`**, **`Liquid`**, **`Frosted`**) morph cards, tabs, Mini-Player, and floating bottom Dock in real time.
+- **3 Display Glass Modes:** **`Adaptive`** (luminous album-matched blurred poster), **`Dark Blur`** (deep cinema glass), and **`AMOLED`** (true `#000000` black OLED background with subtle adaptive album glow).
 - **Optical Refraction &amp; Rim Sheen Toggle:** Curved meniscus specular highlights, chromatic crystal edges, domed circular lens buttons, and elastic bouncy press feedback.
-- **4 Glass Tint Themes:** **`Adaptive`** (follows your song's album art), **`Crystal`**, **`Emerald`**, and **`Amethyst`**.
-- **5 Fit-to-Screen Player Decks:** `TAPE` (Retro Cassette with eject-to-side / drop-from-top swap), `DISC` (Vinyl/CD), `GLASS` (Liquid Glass Poster), `PRISM` (Prism Liquid Glass), and `ORB` (Liquid Glass Orb).
-- **Locked 120 Hz Fluidity:** Live blurred album poster backdrop (with Android 8–11 fast box-blur fallback), zero-bleed readability floor, and swipe-down/swipe-up navigation between Player and Library.
+- **4 Glass Tint Themes:** **`Adaptive`**, **`Crystal`**, **`Emerald`**, and **`Amethyst`**.
+- **11 Pure Glass &amp; Retro Player Decks (Instant `‹ STYLE ▾ ›` Switcher):**
+  - **5 Classics:** `TAPE` (Retro Cassette), `DISC` (Vinyl / CD), `GLASS` (Liquid Glass Poster), `PRISM` (Prism Liquid Glass), `ORB` (Liquid Glass Orb)
+  - **6 New Flagships:** `HI-FI` (Glass Hi-Fi Deck with amber LED meters), `ACRYL` (Clear Acrylic Platter), `JEWEL` (Glass Jewel CD Case), `TUBE` (Amber Glass Tube Amp), `FRAME` (Retro Frosted Frame), `DOOR` (Liquid Walkman Door)
+- **True 1024-pt Radix-2 FFT &amp; Beat Aura:** Zero-aliasing live spectrum analyzer &amp; spectral-flux beat detector drive deck visuals and subtle blurred-poster breathing at **120 Hz**.
+- **TWS &amp; Bluetooth Hi-Res Upscaler:** Auto-detects Bluetooth headphones, neckbands &amp; budget TWS with **`Auto BT`**, **`Budget TWS`**, **`Hi-Res Air`**, and **`Vocal &amp; Bass`** modes (`-2.5 dBFS` anti-clip BT headroom).
+- **v2.7.0 USB DAC &amp; DSP Fixes:** Added **Micro-Detail Transient Restorer**, **Binaural Center Focus**, 1-tap **`USB Reference Master`**, fixed independent **Headphone Crossfeed**, removed **Tube/Vinyl DC bias**, upgraded **Auto-Preamp** to smart RSS headroom, and added gentle **Sleep Timer fade-out**.
 - **Smart Offline Library:** Automatically excludes call recordings, voice notes &amp; ringtones, deduplicates tracks, supports **`New → Old` / `Old → New`** sorting, true **no-repeat Fisher-Yates shuffle**, queue editing, playlists, SAF custom folders, and **Delete from Device**.
 
 ---
@@ -171,16 +178,16 @@ Built especially for listeners using **In-Ear Monitors (IEMs)**, **Planar Magnet
 1. **Install GramoFi** from **Orion Store** (search `GramoFi`) or download `GramoFi.apk` from [GitHub Releases](https://github.com/rsvijapur-ui/GramoFi/releases/latest).
 2. **Grant Storage / Audio Permission** so GramoFi can scan your offline music library *(call recordings &amp; voice notes are filtered out automatically)*.
 3. **Protect Background Playback:** Open **`DAC / EQ`** tab → tap **`Allow`** on **Background Playback Protection** so Android never pauses Hi-Res playback when your screen turns off.
-4. **Customize Your Liquid Glass Look:** Inside **`DAC / EQ` → `LIQUID GLASS APPEARANCE`**, drag the **Clear ↔ Frosted** slider, toggle **Optical Refraction**, and choose your favorite tint theme.
-5. **Connect Your USB DAC &amp; Tune for Your IEM:** Plug in your USB-C DAC, tap **`Grant USB Access`** when prompted, check live **`UAC / Bit-Perfect / Sample Rate`** specs, and tap **`Apply Profile`** for **CCA PLA13 Planar** (or dial your own **10-band Parametric EQ**).
-6. **Try Dark Swipe Mode:** Play any song, tap **`Dark Swipe`** on the Now Playing screen, and enjoy zero-glare gesture control for bedtime or travel!
+4. **Customize Your Liquid Glass / AMOLED Look:** Inside **`DAC / EQ` → `LIQUID GLASS APPEARANCE`**, pick **`Adaptive` / `Dark Blur` / `AMOLED`**, drag **Clear ↔ Frosted**, toggle **Optical Refraction**, and choose your tint theme.
+5. **Connect Your USB DAC or TWS / Bluetooth Device:** Plug in your USB-C DAC for direct UAC / Bit-Perfect tuning (or tap **`Apply USB Reference Master`**), or connect any Bluetooth/TWS earbuds for automatic **`TWS &amp; Bluetooth Hi-Res Upscaling`**.
+6. **Try Dark Swipe Mode:** Play any song, tap **`Dark Swipe`** on the Now Playing screen, read the one-time gesture guide once, and enjoy zero-glare control for bedtime or travel!
 
 ---
 
 ## Download &amp; Auto-Updates
 
 - **Orion Store:** Search **`GramoFi`** inside Orion Store *(Catalogue ID: `gramofi`)*
-- **Latest APK (Direct):** [GitHub Releases (`v2.5.0`)](https://github.com/rsvijapur-ui/GramoFi/releases/latest)
+- **Latest APK (Direct):** [GitHub Releases (`v2.7.0`)](https://github.com/rsvijapur-ui/GramoFi/releases/latest)
 - **Obtainium:** Import [`gramofi-obtainium-export.json`](gramofi-obtainium-export.json) (**Import/Export → Obtainium import**) or add `https://github.com/rsvijapur-ui/GramoFi` directly.
 - **Package ID:** `com.byraghu.gramofi`
 
